@@ -189,10 +189,11 @@ export const esquemaServicio = z
       z.number({ error: "Precio inválido" }).min(0, "El precio no puede ser negativo").max(99_999_999).nullable(),
     ),
     activo: checkbox,
-    emergencia: checkbox,
+    /** Cómo se pide: turno online, por WhatsApp o urgencia por WhatsApp. */
+    modo: z.enum(["agenda", "whatsapp", "emergencia"], { error: "Elegí cómo se pide" }).default("agenda"),
     contacto_whatsapp: telefonoDeLaCiudad,
   })
-  .refine((d) => !d.emergencia || d.contacto_whatsapp !== null, {
+  .refine((d) => d.modo === "agenda" || d.contacto_whatsapp !== null, {
     path: ["contacto_whatsapp"],
     message: "Poné el WhatsApp de quien hace el servicio",
   });

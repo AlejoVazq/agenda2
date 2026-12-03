@@ -23,8 +23,10 @@ export async function guardarServicio(
   const datos = esquemaServicio.safeParse(datosDeForm(formData));
   if (!datos.success) return { errores: erroresDeCampo(datos.error) };
   const d = datos.data;
-  // El número solo tiene sentido en un servicio de emergencia.
-  const contacto = d.emergencia ? d.contacto_whatsapp : null;
+  const porWhatsapp = d.modo !== "agenda";
+  const emergencia = d.modo === "emergencia";
+  // El número solo tiene sentido si se coordina por WhatsApp.
+  const contacto = porWhatsapp ? d.contacto_whatsapp : null;
 
   try {
     await comoUsuario(sesion.userId, async (tx) => {
@@ -33,18 +35,19 @@ export async function guardarServicio(
         await tx.ejecutar(sql`
           update public.servicios
           set nombre = ${d.nombre}, descripcion = ${d.descripcion ?? null}, duracion_min = ${d.duracion_min},
-              precio = ${d.precio}, activo = ${d.activo}, emergencia = ${d.emergencia}, contacto_whatsapp = ${contacto}
+              precio = ${d.precio}, activo = ${d.activo},
+              por_whatsapp = ${porWhatsapp}, emergencia = ${emergencia}, contacto_whatsapp = ${contacto}
           where id = ${id} and negocio_id = ${sesion.negocio.id}`);
       } else {
         const nuevo = await tx.uno<{ id: string }>(sql`
-          insert into public.servicios (negocio_id, nombre, descripcion, duracion_min, precio, activo, emergencia, contacto_whatsapp)
+          insert into public.servicios (negocio_id, nombre, descripcion, duracion_min, precio, activo, por_whatsapp, emergencia, contacto_whatsapp)
           values (${sesion.negocio.id}, ${d.nombre}, ${d.descripcion ?? null}, ${d.duracion_min}, ${d.precio}, ${d.activo},
-                  ${d.emergencia}, ${contacto})
+                  ${porWhatsapp}, ${emergencia}, ${contacto})
           returning id`);
         servicioId = nuevo?.id ?? null;
       }
-      // Los de emergencia no se reservan online: quién lo hace queda como estaba.
-      if (d.emergencia || !servicioId) return;
+      // Los por WhatsApp no se reservan online: quién lo hace queda como estaba.
+      if (porWhatsapp || !servicioId) return;
 
       // Quién lo hace: los activos salen del formulario; los inactivos quedan como estaban.
       const profesionales = await tx.varios<{ id: string; activo: boolean }>(sql`

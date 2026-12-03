@@ -9,6 +9,22 @@ import { eliminarServicio, guardarServicio } from "./acciones";
 
 const DURACIONES = [15, 20, 30, 45, 60, 75, 90, 120, 150, 180];
 
+type Modo = "agenda" | "whatsapp" | "emergencia";
+
+const MODOS: { valor: Modo; etiqueta: string; descripcion: string }[] = [
+  { valor: "agenda", etiqueta: "Turno online", descripcion: "Se reserva en tu página, con día y horario." },
+  {
+    valor: "whatsapp",
+    etiqueta: "Se coordina por WhatsApp",
+    descripcion: "Para lo que hay que charlar antes (tinturas, mechas…). Tu página muestra el precio y un botón para escribirte.",
+  },
+  {
+    valor: "emergencia",
+    etiqueta: "Urgencia por WhatsApp",
+    descripcion: "Va aparte, destacado en \"¿Necesitás un turno urgente?\": fuera de horario, un domingo, un entreturno.",
+  },
+];
+
 /** Quién hace el servicio, con su precio y duración propios (null = los del servicio). */
 export type Asignacion = { profesional_id: string; precio: number | null; duracion_min: number | null };
 
@@ -23,7 +39,12 @@ export function FormularioServicio({
   asignaciones: Asignacion[];
 }) {
   const { estado, accion, valor, marcado, intento } = useFormulario(guardarServicio.bind(null, servicio?.id ?? null));
-  const [emergencia, setEmergencia] = useState(marcado("emergencia", servicio?.emergencia ?? false));
+  const [modo, setModo] = useState<Modo>(() => {
+    const enviado = valor("modo", "");
+    if (enviado === "agenda" || enviado === "whatsapp" || enviado === "emergencia") return enviado;
+    return servicio?.emergencia ? "emergencia" : servicio?.por_whatsapp ? "whatsapp" : "agenda";
+  });
+  const porWhatsapp = modo !== "agenda";
   // Lo general se muestra como sugerencia en cada profesional mientras se escribe.
   const [precioGeneral, setPrecioGeneral] = useState(String(valor("precio", servicio?.precio)));
   const [duracionGeneral, setDuracionGeneral] = useState(String(valor("duracion_min", servicio?.duracion_min ?? 60)));
@@ -34,14 +55,22 @@ export function FormularioServicio({
       <Campo etiqueta="Nombre" htmlFor="nombre" errores={estado.errores?.nombre}>
         <Input id="nombre" name="nombre" defaultValue={valor("nombre", servicio?.nombre)} placeholder="Ej: Corte y barba" required />
       </Campo>
-      <Casilla
-        name="emergencia"
-        checked={emergencia}
-        onChange={(e) => setEmergencia(e.target.checked)}
-        etiqueta="Servicio de emergencia (se coordina por WhatsApp)"
-        descripcion="No se reserva en el calendario: tu página muestra el precio y un botón para escribirte."
-      />
-      {emergencia ? (
+      <fieldset className="space-y-2">
+        <legend className="mb-1.5 text-sm font-medium text-tinta">¿Cómo se pide?</legend>
+        {MODOS.map((m) => (
+          <Casilla
+            key={m.valor}
+            type="radio"
+            name="modo"
+            value={m.valor}
+            checked={modo === m.valor}
+            onChange={() => setModo(m.valor)}
+            etiqueta={m.etiqueta}
+            descripcion={m.descripcion}
+          />
+        ))}
+      </fieldset>
+      {porWhatsapp ? (
         <Campo
           etiqueta="WhatsApp de quien hace el servicio"
           htmlFor="contacto_whatsapp"
@@ -61,7 +90,7 @@ export function FormularioServicio({
           etiqueta="Duración (minutos)"
           htmlFor="duracion_min"
           errores={estado.errores?.duracion_min}
-          ayuda={emergencia ? "Se usa si cargás el turno a mano desde la agenda." : undefined}
+          ayuda={porWhatsapp ? "Se usa si cargás el turno a mano desde la agenda." : undefined}
         >
           <Input
             id="duracion_min"
@@ -86,7 +115,7 @@ export function FormularioServicio({
           etiqueta="Precio ($)"
           htmlFor="precio"
           errores={estado.errores?.precio}
-          ayuda={emergencia ? "Opcional. Se muestra en tu página." : "Opcional. Lo cobra quien no tenga uno propio abajo."}
+          ayuda={porWhatsapp ? "Opcional. Se muestra en tu página." : "Opcional. Lo cobra quien no tenga uno propio abajo."}
         >
           <Input
             id="precio"
@@ -101,7 +130,7 @@ export function FormularioServicio({
           />
         </Campo>
       </div>
-      {emergencia ? null : (
+      {porWhatsapp ? null : (
         <QuienLoHace
           profesionales={profesionales}
           asignaciones={asignaciones}

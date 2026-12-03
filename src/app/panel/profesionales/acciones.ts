@@ -54,7 +54,7 @@ export async function guardarProfesional(
       await tx.ejecutar(sql`
         insert into public.profesional_servicio (negocio_id, profesional_id, servicio_id)
         select ${sesion.negocio.id}, ${fila!.id}, s.id from public.servicios s
-        where s.negocio_id = ${sesion.negocio.id} and s.activo and not s.emergencia`);
+        where s.negocio_id = ${sesion.negocio.id} and s.activo and not s.por_whatsapp`);
       return fila!.id;
     });
   } catch (e) {

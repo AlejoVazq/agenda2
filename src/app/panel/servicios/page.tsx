@@ -45,9 +45,13 @@ export default async function PaginaServicios() {
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  {s.emergencia ? <Insignia color="ambar">Emergencia</Insignia> : null}
+                  {s.emergencia ? (
+                    <Insignia color="ambar">Emergencia</Insignia>
+                  ) : s.por_whatsapp ? (
+                    <Insignia>Por WhatsApp</Insignia>
+                  ) : null}
                   {!s.activo ? <Insignia>Inactivo</Insignia> : null}
-                  {s.activo && !s.emergencia && !conProfesional.has(s.id) ? <Insignia color="ambar">Sin profesional: elegí quién lo hace</Insignia> : null}
+                  {s.activo && !s.por_whatsapp && !conProfesional.has(s.id) ? <Insignia color="ambar">Sin profesional: elegí quién lo hace</Insignia> : null}
                 </div>
                 <span className="text-zinc-400">›</span>
               </Link>

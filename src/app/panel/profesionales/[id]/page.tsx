@@ -30,7 +30,7 @@ export default async function PaginaProfesional({ params, searchParams }: PagePr
                coalesce(ps.duracion_min, s.duracion_min) as duracion_min,
                (ps.precio is not null or ps.duracion_min is not null) as propio
         from public.profesional_servicio ps join public.servicios s on s.id = ps.servicio_id
-        where ps.profesional_id = ${id} and s.negocio_id = ${negocio.id} and not s.emergencia
+        where ps.profesional_id = ${id} and s.negocio_id = ${negocio.id} and not s.por_whatsapp
         order by s.orden, s.nombre`),
       tx.varios<Horario>(sql`
         select * from public.horarios_profesional where profesional_id = ${id} order by dia_semana, desde`),

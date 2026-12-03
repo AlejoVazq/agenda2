@@ -10,7 +10,7 @@ import type { NegocioPublico, ServicioPublico } from "@/lib/publico";
 import { Estrellas } from "@/components/estrellas";
 import type { EstadoAccion } from "@/lib/tipos";
 import { consultarDias, consultarHorarios, reservar, type Horario } from "./acciones";
-import { Emergencias } from "./emergencias";
+import { Emergencias, PorWhatsapp } from "./emergencias";
 
 type Paso = "profesional" | "servicio" | "horario" | "datos";
 const PASOS: Paso[] = ["profesional", "servicio", "horario", "datos"];
@@ -290,6 +290,7 @@ export function Reserva({
               })}
             </ul>
           )}
+          <PorWhatsapp servicios={negocio.por_whatsapp ?? []} />
           <Emergencias servicios={negocio.emergencias} />
         </section>
       ) : null}

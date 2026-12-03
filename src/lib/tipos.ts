@@ -69,8 +69,10 @@ export interface Servicio {
   activo: boolean;
   orden: number;
   /** No se reserva en el calendario: el portal muestra el precio y un link de WhatsApp. */
+  por_whatsapp: boolean;
+  /** Además de por WhatsApp, va en "¿Necesitás un turno urgente?". */
   emergencia: boolean;
-  /** Número normalizado; null = teléfono del negocio. */
+  /** Número normalizado (obligatorio si es por WhatsApp). */
   contacto_whatsapp: string | null;
 }
 
