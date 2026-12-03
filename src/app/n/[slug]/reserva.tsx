@@ -258,11 +258,11 @@ export function Reserva({
                 <li key={s.id}>
                   <button
                     onClick={() => elegirServicio(s)}
-                    className="group flex w-full items-center gap-3 rounded-2xl border border-zinc-200/90 bg-white p-4 text-left transition hover:-translate-y-px hover:border-marca-300 hover:shadow-flotante active:scale-[0.99]"
+                    className="group block w-full rounded-2xl border border-zinc-200/90 bg-white p-4 text-left transition hover:-translate-y-px hover:border-marca-300 hover:shadow-flotante active:scale-[0.99]"
                   >
+                    <div className="flex items-center gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-tinta">{s.nombre}</p>
-                      {s.descripcion ? <p className="mt-0.5 line-clamp-2 text-sm text-zinc-500">{s.descripcion}</p> : null}
                       <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-zinc-500">
                         <svg viewBox="0 0 24 24" fill="none" className="size-3.5" aria-hidden>
                           <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
@@ -284,6 +284,9 @@ export function Reserva({
                         <path d="m9 6 6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     </span>
+                    </div>
+                    {/* Debajo y a lo ancho: al lado del precio, en un celular entraban 5 palabras. */}
+                    {s.descripcion ? <p className="mt-2 line-clamp-2 text-sm text-zinc-500">{s.descripcion}</p> : null}
                   </button>
                 </li>
                 );

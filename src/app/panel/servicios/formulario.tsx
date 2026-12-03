@@ -142,7 +142,9 @@ export function FormularioServicio({
           errores={estado.errores ?? {}}
         />
       )}
-      <Campo etiqueta="Descripción" htmlFor="descripcion" errores={estado.errores?.descripcion} ayuda="Opcional.">
+      <Campo etiqueta="Descripción" htmlFor="descripcion" errores={estado.errores?.descripcion}
+        ayuda={porWhatsapp ? "Opcional." : "Opcional. En tu página se ven 2 renglones: hasta unas 10 palabras (70 letras) se leen enteras en el celular."}
+      >
         <Textarea id="descripcion" name="descripcion" defaultValue={valor("descripcion", servicio?.descripcion)} rows={3} />
       </Campo>
       <Casilla

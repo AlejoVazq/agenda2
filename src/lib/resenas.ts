@@ -62,7 +62,9 @@ export const resumenResenas = cache(async (negocioId: string): Promise<ResumenRe
   }
 });
 
-/** Las más nuevas primero. `soloConComentario` saltea las que no tienen texto visible. */
+/**
+ * Primero las de quienes tuvieron un turno por la app (verificadas), después las
+ * libres; en cada grupo, las más nuevas primero. `soloConComentario` saltea las que no tienen texto visible. */
 export async function resenasPublicas(
   negocioId: string,
   o: { limite: number; desplazamiento?: number; soloConComentario?: boolean },
@@ -81,7 +83,7 @@ export async function resenasPublicas(
         left join public.servicios s on s.id = r.servicio_id
         where r.negocio_id = ${negocioId}
           and (not ${soloTexto}::boolean or (r.comentario is not null and not r.comentario_oculto))
-        order by r.created_at desc, r.id
+        order by r.turno_id is null, r.created_at desc, r.id
         limit ${Math.min(Math.max(o.limite, 1), 50)} offset ${Math.max(o.desplazamiento ?? 0, 0)}`),
     );
   } catch (e) {

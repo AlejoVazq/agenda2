@@ -72,7 +72,7 @@ export default async function PaginaOpiniones({ params, searchParams }: PageProp
           <nav className="mt-6 flex items-center justify-between text-sm" aria-label="Páginas">
             {pagina > 1 ? (
               <Link href={enlace(pagina - 1)} className="rounded-xl px-3 py-2 font-semibold text-marca-800 hover:bg-white">
-                ← Más nuevas
+                ← Anterior
               </Link>
             ) : (
               <span />
@@ -82,7 +82,7 @@ export default async function PaginaOpiniones({ params, searchParams }: PageProp
             </span>
             {pagina < paginas ? (
               <Link href={enlace(pagina + 1)} className="rounded-xl px-3 py-2 font-semibold text-marca-800 hover:bg-white">
-                Más viejas →
+                Siguiente →
               </Link>
             ) : (
               <span />
