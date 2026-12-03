@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
+import { FotoAmpliable } from "@/components/foto-ampliable";
 import { MiniaturaProducto } from "@/components/miniatura-producto";
 import { Aviso, Boton, Campo, Input, Insignia } from "@/components/ui";
 import { formatFechaLarga, formatHora, formatPrecio } from "@/lib/fechas";
@@ -112,7 +113,11 @@ export function Tienda({ negocio, productos, tienda, turno }: Props) {
             const tope = Math.min(p.stock, MAX_POR_ITEM);
             return (
               <li key={p.id} id={`producto-${p.id}`} className="flex scroll-mt-6 gap-3 py-4">
-                <MiniaturaProducto nombre={p.nombre} url={p.foto} className="size-20 rounded-2xl" />
+                {p.foto ? (
+                  <FotoAmpliable nombre={p.nombre} url={p.foto} className="size-20 rounded-2xl" />
+                ) : (
+                  <MiniaturaProducto nombre={p.nombre} url={null} className="size-20 rounded-2xl" />
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-snug [overflow-wrap:anywhere]">{p.nombre}</p>
                   {p.descripcion ? (
