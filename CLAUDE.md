@@ -6,7 +6,7 @@ App de agenda y reservas online de turnos para negocios de servicios en Argentin
 
 - Todo en **español es-AR**: código, nombres de archivos, variables, textos y commits.
 - Fechas en UTC (`timestamptz`), se muestran en `America/Argentina/Buenos_Aires` (helpers en `src/lib/fechas.ts`, usa `temporal-polyfill`).
-- El README tiene el detalle de cada fase y cómo probarla; `docs/registro-2026-11-24.md`, la última sesión (tienda de productos y pedidos).
+- El README tiene el detalle de cada fase y cómo probarla; `docs/registro-2026-12-03.md`, la última sesión (servicios por WhatsApp, opiniones con turno primero, foto ampliable).
 
 ## Stack
 
@@ -91,7 +91,7 @@ Local: `npm run db:local` en una terminal y `npm run dev` en otra. Variables en 
 - Mail de contacto de `/privacidad`: `vaztechcontact@gmail.com`.
 - Publicado al 2026-11-12: migraciones 0001 a 0006 (suscripciones, `/admin` con admin ya cargado, identidad visual verde pino, logo por negocio) y el 404 real en `/n/[slug]` (082be58). El `revoke connect` en la base de EnSushi ya se hizo.
 - En producción hay **un solo negocio real: el del amigo peluquero** (desde 2026-11-18; cuidar sus datos: backup antes de cada deploy, nada destructivo). Los demás son pruebas del usuario; `pollobarber` **no se borra**, es el que usa para probar. No tocar EnSushi. No agregar otras funciones sin que el usuario lo pida.
-- **Publicado al 2026-12-03** (todo en `main`, que es lo que corre el VPS): hasta la migración **0023** (servicios por WhatsApp aparte de los de emergencia); antes, 0019 a 0022 (Instagram, productos y pedidos, terminar la prueba desde el admin). En krubarber, "Global" y "Mechas" se pasaron a mano de emergencia a por WhatsApp. Mercado Pago para cobrar la tienda: probado y andando (confirmado por el usuario el 2026-12-03).
+- **Publicado al 2026-12-03** (todo en `main`, que es lo que corre el VPS): hasta la migración **0023** (servicios por WhatsApp aparte de los de emergencia), opiniones con turno primero, descripción de servicios a lo ancho y foto de producto ampliable; antes, 0019 a 0022 (Instagram, productos y pedidos, terminar la prueba desde el admin). En krubarber, "Global" y "Mechas" se pasaron a mano de emergencia a por WhatsApp. Mercado Pago para cobrar la tienda: probado y andando (confirmado por el usuario el 2026-12-03).
 - Publicado al 2026-11-21: todo hasta la migración 0018 (opiniones abiertas y borrado por el dueño); antes, hasta la 0017 (reseñas, profesional primero, servicio de emergencia, teléfonos 2478, turnos fijos, precio/duración por profesional, agendas por jerarquía, ojito y foto de profesionales).
 
 ## Pendiente (rumbo, al 2026-11-18)
