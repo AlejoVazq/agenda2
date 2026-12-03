@@ -79,8 +79,10 @@ begin
     (v_nino, v_neg, 'Corte infantil', 30, 8000, 4);
 
   -- Emergencia: no se reserva en el calendario, el portal muestra el precio y el WhatsApp.
-  insert into public.servicios (negocio_id, nombre, descripcion, duracion_min, precio, orden, emergencia, contacto_whatsapp) values
-    (v_neg, 'Corte de emergencia', 'Fuera del horario habitual (por ejemplo, un lunes).', 30, 18000, 5, true, '2478459876');
+  -- Por WhatsApp (Mechas): tampoco se reserva, pero va en su lista y no en la de urgencias.
+  insert into public.servicios (negocio_id, nombre, descripcion, duracion_min, precio, orden, por_whatsapp, emergencia, contacto_whatsapp) values
+    (v_neg, 'Corte de emergencia', 'Fuera del horario habitual (por ejemplo, un lunes).', 30, 18000, 5, true, true, '2478459876'),
+    (v_neg, 'Mechas', 'Con baño de crema. Consultá antes el color.', 120, 50000, 6, true, false, '2478459876');
 
   insert into public.profesional_servicio (negocio_id, profesional_id, servicio_id) values
     (v_neg, v_mateo, v_corte), (v_neg, v_mateo, v_combo), (v_neg, v_mateo, v_barba), (v_neg, v_mateo, v_nino),

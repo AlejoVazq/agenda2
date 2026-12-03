@@ -15,13 +15,13 @@ export type ServicioPublico = {
   por_profesional: Record<string, { precio: number | null; duracion_min: number; sena: number | null }> | null;
 };
 
-/** Servicio de emergencia: no se reserva, se coordina por WhatsApp. */
+/** Servicio que no se reserva: se coordina por WhatsApp (de emergencia o no). */
 export type ServicioEmergencia = {
   id: string;
   nombre: string;
   descripcion: string | null;
   precio: number | null;
-  /** Número normalizado: el del servicio o, si no tiene, el del negocio. */
+  /** Número normalizado de quien hace el servicio. */
   whatsapp: string;
 };
 
@@ -42,7 +42,10 @@ export type NegocioPublico = {
   /** False si la cuenta del negocio está apagada (pasó la gracia) o dada de baja. */
   reservas_habilitadas: boolean;
   servicios: ServicioPublico[];
+  /** Destacados en "¿Necesitás un turno urgente?". */
   emergencias: ServicioEmergencia[];
+  /** Los demás que se coordinan por WhatsApp (tinturas, mechas…). */
+  por_whatsapp: ServicioEmergencia[];
   profesionales: { id: string; nombre: string }[];
 };
 

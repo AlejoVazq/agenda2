@@ -330,19 +330,35 @@ await prueba("público: negocio_publico devuelve solo datos públicos", async ()
   assert.equal(nada, null);
 });
 
-await prueba("servicio de emergencia: aparte en el portal y sin horarios", async () => {
+await prueba("servicios por WhatsApp y de emergencia: aparte en el portal y sin horarios", async () => {
   const publico = async () => (await como("anon", () => uno("select public.negocio_publico('salon-ana') as d"))).d;
   await como("ana", () =>
     falla(
-      q("insert into public.servicios (negocio_id, nombre, duracion_min, emergencia) values ($1, 'Sin número', 60, true)", [negA]),
-      /servicios_emergencia_contacto/,
-      "el de emergencia exige WhatsApp",
+      q("insert into public.servicios (negocio_id, nombre, duracion_min, por_whatsapp) values ($1, 'Sin número', 60, true)", [negA]),
+      /servicios_whatsapp_contacto/,
+      "el por WhatsApp exige el número",
+    ),
+  );
+  await como("ana", () =>
+    falla(
+      q("insert into public.servicios (negocio_id, nombre, duracion_min, emergencia, contacto_whatsapp) values ($1, 'Solo urgencia', 60, true, '2478451234')", [negA]),
+      /servicios_emergencia_por_whatsapp/,
+      "el de emergencia siempre es por WhatsApp",
     ),
   );
   const urg = await como("ana", async () => {
     const s = await uno(
-      `insert into public.servicios (negocio_id, nombre, duracion_min, precio, emergencia, contacto_whatsapp)
-       values ($1, 'Urgencia', 60, 20000, true, '2478451234') returning id`,
+      `insert into public.servicios (negocio_id, nombre, duracion_min, precio, por_whatsapp, emergencia, contacto_whatsapp)
+       values ($1, 'Urgencia', 60, 20000, true, true, '2478451234') returning id`,
+      [negA],
+    );
+    await q("insert into public.profesional_servicio (negocio_id, profesional_id, servicio_id) values ($1, $2, $3)", [negA, profAna, s.id]);
+    return s.id;
+  });
+  const tintura = await como("ana", async () => {
+    const s = await uno(
+      `insert into public.servicios (negocio_id, nombre, duracion_min, precio, por_whatsapp, contacto_whatsapp)
+       values ($1, 'Tintura', 120, 60000, true, '2478455555') returning id`,
       [negA],
     );
     await q("insert into public.profesional_servicio (negocio_id, profesional_id, servicio_id) values ($1, $2, $3)", [negA, profAna, s.id]);
@@ -350,8 +366,14 @@ await prueba("servicio de emergencia: aparte en el portal y sin horarios", async
   });
 
   let data = await publico();
-  assert.equal(data.servicios.length, 1, "el de emergencia no va en servicios");
-  assert.equal(data.emergencias.length, 1);
+  assert.equal(data.servicios.length, 1, "los por WhatsApp no van en servicios");
+  assert.equal(data.emergencias.length, 1, "la tintura no va en urgencias");
+  assert.equal(data.por_whatsapp.length, 1, "la urgencia no va en por WhatsApp");
+  assert.equal(data.por_whatsapp[0].nombre, "Tintura");
+  assert.equal(data.por_whatsapp[0].whatsapp, "2478455555");
+  const sinHorarios = await como("anon", () => q("select * from public.horarios_libres($1, $2, $3::date, $4)", [negA, tintura, lunes, profAna]));
+  assert.equal(sinHorarios.length, 0, "la tintura no tiene horarios");
+  await como("ana", () => q("delete from public.servicios where id = $1", [tintura]));
   assert.equal(data.emergencias[0].nombre, "Urgencia");
   assert.equal(Number(data.emergencias[0].precio), 20000);
   assert.equal(data.emergencias[0].whatsapp, "2478451234", "el número de quien lo atiende");
@@ -368,10 +390,10 @@ await prueba("servicio de emergencia: aparte en el portal y sin horarios", async
     "no se reserva online",
   );
 
-  await como("ana", () => falla(q("update public.servicios set contacto_whatsapp = null where id = $1", [urg]), /servicios_emergencia_contacto/, "no se borra el número"));
+  await como("ana", () => falla(q("update public.servicios set contacto_whatsapp = null where id = $1", [urg]), /servicios_whatsapp_contacto/, "no se borra el número"));
   await como("ana", () => falla(q("update public.servicios set contacto_whatsapp = '12' where id = $1", [urg]), /check/, "número inválido"));
 
-  await como("ana", () => q("update public.servicios set emergencia = false, contacto_whatsapp = null where id = $1", [urg]));
+  await como("ana", () => q("update public.servicios set por_whatsapp = false, emergencia = false, contacto_whatsapp = null where id = $1", [urg]));
   data = await publico();
   assert.equal(data.servicios.length, 2, "desmarcado vuelve al flujo normal");
   assert.equal(data.emergencias.length, 0);
@@ -2441,6 +2463,7 @@ await prueba("seed: carga los datos demo, los usuarios entran y el negocio queda
   assert.equal(pelu.rubro, "peluqueria_masculina");
   assert.equal(pelu.servicios.length, 4);
   assert.equal(pelu.emergencias.length, 1, "corte de emergencia aparte");
+  assert.equal(pelu.por_whatsapp.length, 1, "mechas por WhatsApp, fuera de las urgencias");
   for (const u of USUARIOS_DEMO) {
     const { rows } = await s.query(
       `select a."password", p.rol from auth."user" u
