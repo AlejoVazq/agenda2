@@ -5,10 +5,10 @@ import { z } from "zod";
 import { Aviso, EncabezadoPagina, Tarjeta } from "@/components/ui";
 import { requerirDueno } from "@/lib/auth";
 import { comoUsuario, sql } from "@/lib/db";
-import { formatDuracion, formatPrecio } from "@/lib/fechas";
-import type { Horario, Profesional } from "@/lib/tipos";
+import { fechaLocalISO, formatDuracion, formatPrecio } from "@/lib/fechas";
+import type { Horario, HorarioFecha, Profesional } from "@/lib/tipos";
 import { versionesFotos, urlFoto } from "@/lib/foto-profesional";
-import { EditorHorarios, EliminarProfesional, FormularioProfesional } from "../formularios";
+import { EditorHorarioFecha, EditorHorarios, EliminarProfesional, FormularioProfesional } from "../formularios";
 import { FotoProfesional } from "./foto";
 
 export const metadata: Metadata = { title: "Profesional" };
@@ -19,7 +19,8 @@ export default async function PaginaProfesional({ params, searchParams }: PagePr
   const { negocio, userId } = await requerirDueno();
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [profesional, servicios, horarios] = await comoUsuario(userId, (tx) =>
+  const hoy = fechaLocalISO(new Date(), negocio.zona_horaria);
+  const [profesional, servicios, horarios, especiales] = await comoUsuario(userId, (tx) =>
     Promise.all([
       tx.uno<Profesional & { ve: boolean }>(sql`
         select *, public.ve_agenda(negocio_id, id) as ve from public.profesionales
@@ -34,6 +35,9 @@ export default async function PaginaProfesional({ params, searchParams }: PagePr
         order by s.orden, s.nombre`),
       tx.varios<Horario>(sql`
         select * from public.horarios_profesional where profesional_id = ${id} order by dia_semana, desde`),
+      tx.varios<HorarioFecha>(sql`
+        select id, profesional_id, fecha, desde, hasta from public.horarios_fecha
+        where profesional_id = ${id} and fecha >= ${hoy}::date order by fecha, desde nulls first`),
     ]),
   );
   if (!profesional) notFound();
@@ -86,7 +90,8 @@ export default async function PaginaProfesional({ params, searchParams }: PagePr
       <Tarjeta>
         <h2 className="text-lg font-bold">Horario semanal</h2>
         <p className="mb-4 text-sm text-zinc-600">
-          Podés cargar varias franjas por día (por ejemplo, de 9 a 13 y de 16 a 20). Para vacaciones o días puntuales usá{" "}
+          Podés cargar varias franjas por día (por ejemplo, de 9 a 13 y de 16 a 20). Para un día con otro horario, más
+          abajo; para vacaciones usá{" "}
           <Link href="/panel/bloqueos" className="font-semibold text-marca-700 hover:underline">
             Ausencias
           </Link>
@@ -98,6 +103,17 @@ export default async function PaginaProfesional({ params, searchParams }: PagePr
           <p className="text-sm text-zinc-600">Es la agenda de otro dueño: su horario lo cambia esa persona.</p>
         )}
       </Tarjeta>
+
+      {profesional.ve ? (
+        <Tarjeta>
+          <h2 className="text-lg font-bold">Un día con otro horario</h2>
+          <p className="mb-4 text-sm text-zinc-600">
+            Para un feriado, una víspera o un día que abrís distinto: ese día se usa este horario en lugar del semanal.
+            Los turnos que ya están reservados no se tocan.
+          </p>
+          <EditorHorarioFecha profesionalId={profesional.id} horarios={horarios} especiales={especiales} hoy={hoy} />
+        </Tarjeta>
+      ) : null}
 
       <Tarjeta>
         <h2 className="mb-4 text-lg font-bold">Datos</h2>

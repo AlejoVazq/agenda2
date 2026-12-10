@@ -248,6 +248,27 @@ export const esquemaFranjas = z
     }
   });
 
+/** Horario de un día puntual. Sin franjas = ese día no atiende. */
+export const esquemaHorarioFecha = z.object({
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elegí una fecha"),
+  franjas: z
+    .array(
+      z
+        .object({ desde: hora, hasta: hora })
+        .refine((f) => f.desde < f.hasta, { message: "La hora de inicio debe ser anterior a la de fin" }),
+    )
+    .max(10)
+    .superRefine((franjas, ctx) => {
+      const orden = [...franjas].sort((a, b) => a.desde.localeCompare(b.desde));
+      for (let i = 1; i < orden.length; i++) {
+        if (orden[i].desde < orden[i - 1].hasta) {
+          ctx.addIssue({ code: "custom", message: "Hay franjas que se superponen" });
+          return;
+        }
+      }
+    }),
+});
+
 export const esquemaBloqueo = z
   .object({
     profesional_id: z.uuid(),

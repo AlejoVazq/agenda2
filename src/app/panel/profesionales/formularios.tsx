@@ -3,8 +3,15 @@
 import { useActionState, useState, useTransition } from "react";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { Aviso, Boton, Campo, Casilla, Input, cx } from "@/components/ui";
-import { DIAS_SEMANA, type EstadoAccion, type Horario, type Profesional } from "@/lib/tipos";
-import { eliminarProfesional, guardarHorarios, guardarProfesional } from "./acciones";
+import { formatFechaISO } from "@/lib/fechas";
+import { DIAS_SEMANA, type EstadoAccion, type Horario, type HorarioFecha, type Profesional } from "@/lib/tipos";
+import {
+  eliminarProfesional,
+  guardarHorarioFecha,
+  guardarHorarios,
+  guardarProfesional,
+  quitarHorarioFecha,
+} from "./acciones";
 
 const COLORES = ["#7434ee", "#0d9488", "#e11d48", "#ea580c", "#2563eb", "#ca8a04", "#9333ea", "#16a34a"];
 
@@ -159,6 +166,169 @@ export function EditorHorarios({ profesionalId, horarios }: { profesionalId: str
       </ul>
       <BotonEnviar>Guardar horarios</BotonEnviar>
     </form>
+  );
+}
+
+type FranjaDia = { desde: string; hasta: string };
+
+const hhmm = (h: string) => h.slice(0, 5);
+const diaDeSemana = (fecha: string) => new Date(`${fecha}T12:00:00Z`).getUTCDay();
+
+/**
+ * Horario de un día puntual (feriado, víspera, un sábado que abre): reemplaza al
+ * semanal solo ese día. Al elegir la fecha se precarga lo que ya tiene ese día.
+ */
+export function EditorHorarioFecha({
+  profesionalId,
+  horarios,
+  especiales,
+  hoy,
+}: {
+  profesionalId: string;
+  horarios: Horario[];
+  especiales: HorarioFecha[];
+  hoy: string;
+}) {
+  const [estado, accion] = useActionState(guardarHorarioFecha.bind(null, profesionalId), {});
+  const [fecha, setFecha] = useState("");
+  const [cerrado, setCerrado] = useState(false);
+  const [franjas, setFranjas] = useState<FranjaDia[]>([]);
+
+  function elegirFecha(f: string) {
+    setFecha(f);
+    if (!f) return;
+    const propias = especiales.filter((e) => e.fecha === f);
+    if (propias.length > 0) {
+      const abiertas = propias.filter((e) => e.desde && e.hasta);
+      setCerrado(abiertas.length === 0);
+      setFranjas(abiertas.map((e) => ({ desde: hhmm(e.desde!), hasta: hhmm(e.hasta!) })));
+      return;
+    }
+    const semanales = horarios
+      .filter((h) => h.dia_semana === diaDeSemana(f))
+      .sort((a, b) => a.desde.localeCompare(b.desde))
+      .map((h) => ({ desde: hhmm(h.desde), hasta: hhmm(h.hasta) }));
+    setCerrado(false);
+    setFranjas(semanales.length > 0 ? semanales : [{ desde: "09:00", hasta: "18:00" }]);
+  }
+
+  function agregar() {
+    const ultima = franjas.at(-1);
+    const nueva = ultima
+      ? { desde: ultima.hasta < "20:00" ? sumarHoras(ultima.hasta, 1) : "18:00", hasta: "20:00" }
+      : { desde: "09:00", hasta: "18:00" };
+    if (nueva.desde >= nueva.hasta) nueva.hasta = "23:59";
+    setFranjas([...franjas, nueva]);
+  }
+
+  // Lista de días ya cargados, de a una fila por fecha.
+  const porFecha = new Map<string, HorarioFecha[]>();
+  for (const e of especiales) porFecha.set(e.fecha, [...(porFecha.get(e.fecha) ?? []), e]);
+
+  return (
+    <div className="space-y-5">
+      <form action={accion} className="space-y-4">
+        <input type="hidden" name="franjas" value={JSON.stringify(franjas)} />
+        <MensajeAccion estado={estado} />
+        <Campo etiqueta="Día" htmlFor="fecha_especial">
+          <Input
+            id="fecha_especial"
+            name="fecha"
+            type="date"
+            min={hoy}
+            value={fecha}
+            onChange={(e) => elegirFecha(e.target.value)}
+            className="sm:w-52"
+            required
+          />
+        </Campo>
+        {fecha ? (
+          <>
+            <Casilla
+              name="cerrado"
+              checked={cerrado}
+              onChange={(e) => setCerrado(e.target.checked)}
+              etiqueta="Ese día no atiende"
+              descripcion="No se ofrecen horarios online en todo el día."
+            />
+            {cerrado ? null : (
+              <div className="space-y-2">
+                {franjas.map((f, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Input
+                      type="time"
+                      aria-label="Desde"
+                      value={f.desde}
+                      step={300}
+                      onChange={(e) => setFranjas(franjas.map((x, j) => (j === i ? { ...x, desde: e.target.value } : x)))}
+                      className="w-full sm:w-32"
+                    />
+                    <span className="text-zinc-400">a</span>
+                    <Input
+                      type="time"
+                      aria-label="Hasta"
+                      value={f.hasta}
+                      step={300}
+                      onChange={(e) => setFranjas(franjas.map((x, j) => (j === i ? { ...x, hasta: e.target.value } : x)))}
+                      className="w-full sm:w-32"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFranjas(franjas.filter((_, j) => j !== i))}
+                      className="grid size-10 shrink-0 place-items-center rounded-lg text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                      aria-label="Quitar franja"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                <button type="button" onClick={agregar} className="text-sm font-semibold text-marca-700 hover:underline">
+                  {franjas.length === 0 ? "+ Agregar horario" : "+ Otra franja"}
+                </button>
+              </div>
+            )}
+            <BotonEnviar>Guardar horario de ese día</BotonEnviar>
+          </>
+        ) : null}
+      </form>
+
+      {porFecha.size > 0 ? (
+        <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200">
+          {[...porFecha.entries()].map(([f, filas]) => {
+            const abiertas = filas.filter((x) => x.desde && x.hasta).sort((a, b) => a.desde!.localeCompare(b.desde!));
+            return (
+              <li key={f} className="flex items-center gap-3 px-3.5 py-2.5">
+                <button type="button" onClick={() => elegirFecha(f)} className="min-w-0 flex-1 text-left">
+                  <span className="block text-sm font-medium first-letter:uppercase">
+                    {formatFechaISO(f, { weekday: "long", day: "numeric", month: "long" })}
+                  </span>
+                  <span className="block text-sm text-zinc-500">
+                    {abiertas.length === 0
+                      ? "No atiende"
+                      : abiertas.map((x) => `${hhmm(x.desde!)} a ${hhmm(x.hasta!)}`).join(" y ")}
+                  </span>
+                </button>
+                <QuitarHorarioFecha profesionalId={profesionalId} fecha={f} />
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function QuitarHorarioFecha({ profesionalId, fecha }: { profesionalId: string; fecha: string }) {
+  const [pendiente, iniciar] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pendiente}
+      onClick={() => iniciar(async () => void (await quitarHorarioFecha(profesionalId, fecha)))}
+      className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+    >
+      {pendiente ? "Quitando…" : "Quitar"}
+    </button>
   );
 }
 

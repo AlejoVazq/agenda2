@@ -806,7 +806,7 @@ await prueba("aislamiento: ninguna tabla con negocio_id deja ver filas de otro n
   assert.ok(tablas.length >= 9, tablas.join(", "));
   for (const t of tablas) {
     const { n: deA } = await uno(`select count(*)::int as n from public.${t} where negocio_id = $1`, [negA]);
-    if (t !== "integraciones") assert.ok(deA > 0 || ["bloqueos", "integraciones", "negocio_logos", "negocio_portadas", "pedidos", "productos", "resenas", "turnos_fijos"].includes(t), `${t} sin datos de prueba`);
+    if (t !== "integraciones") assert.ok(deA > 0 || ["bloqueos", "horarios_fecha", "integraciones", "negocio_logos", "negocio_portadas", "pedidos", "productos", "resenas", "turnos_fijos"].includes(t), `${t} sin datos de prueba`);
     for (const [u, ajeno] of [["beto", negA], ["nadie", negA], ["ana", negB], ["eva", negB]]) {
       const filas = await como(u, () => q(`select * from public.${t} where negocio_id = $1`, [ajeno]).catch(() => []));
       assert.equal(filas.length, 0, `${u} ve ${t} de otro negocio`);
@@ -840,26 +840,41 @@ await prueba("reserva: el email es obligatorio", async () => {
   await falla(reservarAna(1, "09:00", "Sin Mail", "1188880000", "  "), /DATOS_INVALIDOS/, "email vacío");
 });
 
-await prueba("un turno por día con cada email; otras fechas se pueden pedir en la misma sesión", async () => {
-  const r = await reservarAna(0, "09:00", "Diaria", "1188881111", "diaria@mail.com");
-  await falla(reservarAna(0, "11:00", "Diaria", "1188882222", "DIARIA@mail.com"), /LIMITE_DIARIO/, "mismo email, otro celular");
-  const viernes = await reservarAna(1, "11:00", "Diaria", "1188881111", "diaria@mail.com");
-  assert.ok(viernes.turno_id, "otra fecha, en la misma sesión");
-  await como("anon", () => q("select public.cancelar_turno_cliente($1)", [viernes.token]));
-
-  // Quien comparte el celular reserva ese día con su email, pero una sola vez.
-  assert.ok((await reservarAna(0, "11:00", "Hija", "1188881111", "hija@mail.com")).turno_id);
-  await falla(reservarAna(0, "14:00", "Hija", "1188881111", "hija@mail.com"), /LIMITE_DIARIO/, "email que no quedó en el cliente");
-
-  // Cancelar libera la fecha.
-  await como("anon", () => q("select public.cancelar_turno_cliente($1)", [r.token]));
-  assert.ok((await reservarAna(0, "09:00", "Diaria", "1188881111", "diaria@mail.com")).turno_id);
+await prueba("sin límite de cantidad: el mismo email reserva varios el mismo día y más de 3 futuros", async () => {
+  const hechos = [];
+  hechos.push(await reservarAna(0, "09:00", "Muchos", "1188881111", "muchos@mail.com"));
+  hechos.push(await reservarAna(0, "11:00", "Muchos", "1188882222", "MUCHOS@mail.com"));
+  for (const semanas of [1, 2, 3]) hechos.push(await reservarAna(semanas, "09:00", "Muchos", "1188881111", "muchos@mail.com"));
+  assert.equal(hechos.filter((r) => r.turno_id).length, 5);
+  for (const r of hechos) await como("anon", () => q("select public.cancelar_turno_cliente($1)", [r.token]));
 });
 
-await prueba("anti-abuso: máximo 3 turnos futuros por local, por email o celular", async () => {
-  for (const semanas of [1, 2, 3]) await reservarAna(semanas, "09:00", "Spam", "1199990000", "spam@mail.com");
-  await falla(reservarAna(0, "14:00", "Spam", "1199990000", "otro.spam@mail.com"), /LIMITE_TURNOS/, "cuarto por celular");
-  await falla(reservarAna(0, "14:00", "Spam", "1199991111", "spam@mail.com"), /LIMITE_TURNOS/, "cuarto por email");
+await prueba("horario de una fecha: reemplaza al semanal, cierra el día o abre uno que no atiende", async () => {
+  const { fecha, domingo } = await uno("select ($1::date + 21)::text as fecha, ($1::date + 20)::text as domingo", [lunes]);
+  const libres = async (f) =>
+    (await como("anon", () => q("select to_char(inicio at time zone $3, 'HH24:MI') as h from public.horarios_libres($1, $2, $4::date, $5)", [negA, servA, "America/Argentina/Buenos_Aires", f, profAna]))).map((x) => x.h);
+  assert.ok((await libres(fecha)).includes("09:00"), "arranca con el semanal");
+
+  const guardar = (f, franjas) => q("select public.guardar_horario_fecha($1, $2::date, $3::jsonb)", [profAna, f, JSON.stringify(franjas)]);
+  await como("ana", () => guardar(fecha, [{ desde: "10:00", hasta: "12:00" }]));
+  assert.equal((await libres(fecha))[0], "10:00");
+  assert.ok(!(await libres(fecha)).includes("09:00") && !(await libres(fecha)).includes("14:00"), "solo la franja de esa fecha");
+  assert.equal((await libres(fecha)).at(-1), "11:00");
+
+  await como("ana", () => guardar(fecha, []));
+  assert.equal((await libres(fecha)).length, 0, "ese día no atiende");
+  await como("ana", () => falla(q("insert into public.horarios_fecha (negocio_id, profesional_id, fecha, desde, hasta) values ($1, $2, $3, '15:00', '16:00')", [negA, profAna, fecha]), /conflicting key|exclusion/, "franja en un día cerrado"));
+
+  await como("ana", () => guardar(domingo, [{ desde: "09:00", hasta: "10:00" }]));
+  assert.deepEqual(await libres(domingo), ["09:00"], "abre un domingo");
+
+  await como("eva", () => falla(guardar(fecha, [{ desde: "09:00", hasta: "10:00" }]), /SIN_PERMISO/, "empleada"));
+  await como("beto", () => falla(guardar(fecha, [{ desde: "09:00", hasta: "10:00" }]), /SIN_PERMISO/, "otro negocio"));
+  assert.equal((await como("beto", () => q("select * from public.horarios_fecha"))).length, 0, "Beto no las ve");
+
+  // El domingo queda cargado para la prueba de aislamiento.
+  await como("ana", () => q("delete from public.horarios_fecha where profesional_id = $1 and fecha = $2", [profAna, fecha]));
+  assert.ok((await libres(fecha)).includes("09:00"), "al quitarlo vuelve el semanal");
 });
 
 await prueba("inasistencias: con 3 limita a un turno a la vez hasta que se quita el límite", async () => {
@@ -918,8 +933,6 @@ await prueba("alias de mail: +etiqueta, puntos de Gmail y mayúsculas son la mis
   assert.equal(await clave(null), null);
 
   const r = await reservarAna(0, "16:00", "Alias", "1166660000", "Ali.As+uno@gmail.com");
-  await falla(reservarAna(0, "15:00", "Alias", "1166661111", "alias@googlemail.com"), /LIMITE_DIARIO/, "googlemail sin puntos");
-  await falla(reservarAna(0, "15:00", "Alias", "1166661111", "aliAS+dos@GMAIL.com"), /LIMITE_DIARIO/, "otra etiqueta");
   // El mail queda guardado como lo escribió.
   assert.equal((await uno("select email_reserva from public.turnos where id = $1", [r.turno_id])).email_reserva, "ali.as+uno@gmail.com");
   await como("anon", () => q("select public.cancelar_turno_cliente($1)", [r.token]));
@@ -1027,13 +1040,14 @@ await prueba("celular: todos los formatos argentinos quedan iguales", async () =
   assert.equal((await uno("select public.normalizar_telefono('+598 99 123 456') as n")).n, "59899123456");
 });
 
-await prueba("celular: otro formato no saltea el máximo de 3", async () => {
-  for (const [semanas, tel] of [[1, "341 882 0001"], [2, "+54 9 341 882 0001"], [3, "0341 15 882 0001"]]) {
-    await reservarAna(semanas, "16:00", "Formatos", tel, "formatos" + semanas + "@mail.com");
+await prueba("celular: otro formato cae en la misma ficha", async () => {
+  const hechos = [];
+  for (const [semanas, tel] of [[1, "341 882 0001"], [2, "+54 9 341 882 0001"], [3, "0341 15 882 0001"], [0, "54 341 882 0001"]]) {
+    hechos.push(await reservarAna(semanas, "16:00", "Formatos", tel, "formatos" + semanas + "@mail.com"));
   }
-  await falla(reservarAna(0, "16:00", "Formatos", "54 341 882 0001", "formatos4@mail.com"), /LIMITE_TURNOS/, "cuarto en otro formato");
   const { n } = await uno("select count(*)::int as n from public.clientes where telefono = '3418820001'");
   assert.equal(n, 1);
+  for (const r of hechos) await como("anon", () => q("select public.cancelar_turno_cliente($1)", [r.token]));
 });
 
 await prueba("reserva con un celular ajeno: no revela ni toca la ficha, y avisa a quien reservó", async () => {

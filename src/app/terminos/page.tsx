@@ -29,8 +29,8 @@ export default function PaginaTerminos() {
         {MARCA.nombre} solo facilita la reserva.
       </p>
       <p>
-        Para evitar abusos, los negocios pueden limitar las reservas: un turno por fecha con cada email, hasta 3 turnos
-        futuros por local y uno solo a la vez después de 3 inasistencias.
+        Para evitar abusos, quien no asistió a 3 turnos de un negocio puede tener uno solo reservado a la vez en ese
+        negocio, hasta que el negocio quite el límite.
       </p>
       <h2 className="font-bold text-tinta">Servicios de terceros</h2>
       <p>

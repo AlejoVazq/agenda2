@@ -10,10 +10,6 @@ const MENSAJES: Record<string, string> = {
   NEGOCIO_NO_DISPONIBLE: "Este negocio no está tomando reservas en este momento.",
   NEGOCIO_NO_HABILITADO: MENSAJE_SOLO_LECTURA,
   HORARIO_NO_DISPONIBLE: "Ese horario ya no está disponible. Elegí otro, por favor.",
-  LIMITE_TURNOS:
-    "Ya tenés 3 turnos reservados en este negocio. Para sacar otro, comunicate con el negocio.",
-  LIMITE_DIARIO:
-    "Ya tenés un turno ese día con este email. Elegí otra fecha o comunicate con el negocio.",
   LIMITE_AUSENCIAS:
     "Como no asististe a varios turnos, solo podés tener un turno reservado a la vez. Para sacar otro, comunicate con el negocio.",
   TURNO_FUTURO: "Ese turno todavía no empezó.",

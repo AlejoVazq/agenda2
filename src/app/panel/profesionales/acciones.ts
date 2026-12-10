@@ -9,7 +9,8 @@ import { mensajeDeError } from "@/lib/errores";
 import { borrarFoto, FOTO_MAX_BYTES, guardarFoto } from "@/lib/foto-profesional";
 import { tipoDeImagen } from "@/lib/logo";
 import { MENSAJE_SOLO_LECTURA } from "@/lib/suscripcion";
-import { datosDeForm, erroresDeCampo, esquemaFranjas, esquemaProfesional } from "@/lib/validaciones";
+import { fechaLocalISO } from "@/lib/fechas";
+import { datosDeForm, erroresDeCampo, esquemaFranjas, esquemaHorarioFecha, esquemaProfesional } from "@/lib/validaciones";
 import type { EstadoAccion } from "@/lib/tipos";
 
 const SIN_PERMISO: EstadoAccion = { error: "Solo el dueño del negocio puede modificar el equipo." };
@@ -89,6 +90,58 @@ export async function guardarHorarios(id: string, _prev: EstadoAccion, formData:
 
   revalidatePath(`/panel/profesionales/${id}`);
   return { ok: true, mensaje: "Horarios guardados." };
+}
+
+/** Horario de un día puntual: reemplaza al semanal ese día. Sin franjas, no atiende. */
+export async function guardarHorarioFecha(id: string, _prev: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const sesion = await sesionParaAccion({ soloDueno: true });
+  if (!sesion) return SIN_PERMISO;
+  if (!idValido(id)) return { error: "Profesional inválido." };
+
+  let franjas: unknown = [];
+  try {
+    franjas = formData.get("cerrado") ? [] : JSON.parse(String(formData.get("franjas") ?? "[]"));
+  } catch {
+    return { error: "Formato de horarios inválido." };
+  }
+  const datos = esquemaHorarioFecha.safeParse({ fecha: formData.get("fecha"), franjas });
+  if (!datos.success) return { error: datos.error.issues[0]?.message ?? "Horario inválido." };
+  const d = datos.data;
+  if (d.fecha < fechaLocalISO(new Date(), sesion.negocio.zona_horaria)) return { error: "Elegí una fecha de hoy en adelante." };
+  if (!formData.get("cerrado") && d.franjas.length === 0) {
+    return { error: "Agregá al menos una franja, o marcá que ese día no atiende." };
+  }
+
+  try {
+    await comoUsuario(sesion.userId, (tx) =>
+      tx.ejecutar(sql`select public.guardar_horario_fecha(${id}, ${d.fecha}::date, ${JSON.stringify(d.franjas)}::jsonb)`),
+    );
+  } catch (e) {
+    return { error: mensajeDeError(e) };
+  }
+
+  revalidatePath(`/panel/profesionales/${id}`);
+  return { ok: true, mensaje: "Horario de ese día guardado." };
+}
+
+export async function quitarHorarioFecha(id: string, fecha: string): Promise<EstadoAccion> {
+  const sesion = await sesionParaAccion({ soloDueno: true });
+  if (!sesion) return SIN_PERMISO;
+  if (!idValido(id) || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { error: "Datos inválidos." };
+
+  try {
+    // RLS: solo un dueño que ve esa agenda.
+    await comoUsuario(sesion.userId, (tx) =>
+      tx.ejecutar(sql`
+        delete from public.horarios_fecha
+        where profesional_id = ${id} and fecha = ${fecha}::date and negocio_id = ${sesion.negocio.id}`),
+    );
+  } catch (e) {
+    return { error: mensajeDeError(e) };
+  }
+
+  revalidatePath(`/panel/profesionales/${id}`);
+  return { ok: true };
 }
 
 export async function eliminarProfesional(id: string): Promise<EstadoAccion> {

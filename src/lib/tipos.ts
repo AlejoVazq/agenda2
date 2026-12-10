@@ -128,6 +128,14 @@ export interface Horario {
   hasta: string;
 }
 
+export interface HorarioFecha {
+  id: string;
+  profesional_id: string;
+  fecha: string; // "YYYY-MM-DD"
+  desde: string | null; // null = ese día no atiende
+  hasta: string | null;
+}
+
 export interface Bloqueo {
   id: string;
   profesional_id: string;
