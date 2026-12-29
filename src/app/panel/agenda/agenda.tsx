@@ -20,6 +20,7 @@ import { ESTADOS_TURNO, type EstadoTurno, type Profesional, type Servicio } from
 import type { EventoAgenda } from "@/lib/datos-panel";
 import { cambiarEstadoTurno, moverTurno } from "./acciones";
 import { FormularioTurno, type ValoresIniciales } from "./formulario-turno";
+import { useDeslizarAgenda } from "./deslizar";
 
 type Props = {
   tz: string;
@@ -55,6 +56,15 @@ export function Agenda(props: Props) {
   const [pendiente, iniciar] = useTransition();
   const [esMovil, setEsMovil] = useState(false);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+  const zonaDeslizable = useRef<HTMLDivElement>(null);
+  // Mientras FullCalendar arrastra un turno o elige un horario, deslizar no cambia de día.
+  const arrastrando = useRef(false);
+
+  useDeslizarAgenda(zonaDeslizable, {
+    anterior: () => calendario.current?.getApi().prev(),
+    siguiente: () => calendario.current?.getApi().next(),
+    ocupado: arrastrando,
+  });
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 640px)");
@@ -177,7 +187,10 @@ export function Agenda(props: Props) {
         </Aviso>
       ) : null}
 
-      <div className="rounded-2xl border border-zinc-200 bg-white p-2 sm:p-4">
+      {esMovil ? <p className="mb-2 text-center text-xs text-zinc-500">Deslizá a los costados para cambiar de día</p> : null}
+
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 sm:p-4">
+        <div ref={zonaDeslizable} className="touch-pan-y touch-pinch-zoom">
         <FullCalendar
           ref={calendario}
           plugins={[formaTheme, dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
@@ -202,6 +215,10 @@ export function Agenda(props: Props) {
             (fijo.extendedProps.evento as EventoAgenda | undefined)?.profesional_id !==
               (movido?.extendedProps.evento as EventoAgenda | undefined)?.profesional_id
           }
+          eventDragStart={() => (arrastrando.current = true)}
+          eventDragStop={() => (arrastrando.current = false)}
+          eventResizeStart={() => (arrastrando.current = true)}
+          eventResizeStop={() => (arrastrando.current = false)}
           eventSourceFailure={() => setAviso({ tipo: "error", texto: "No pudimos cargar la agenda. Recargá la página." })}
           eventClick={(info) => {
             const ev = info.event.extendedProps.evento as EventoAgenda | undefined;
@@ -241,6 +258,7 @@ export function Agenda(props: Props) {
             }
           }}
         />
+        </div>
       </div>
 
       <Modal abierto={Boolean(nuevo)} onCerrar={() => setNuevo(null)} titulo="Nuevo turno">
