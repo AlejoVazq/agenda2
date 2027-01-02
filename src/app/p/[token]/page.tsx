@@ -173,7 +173,9 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
                 </p>
                 <p className="mt-1 font-display text-2xl font-bold leading-tight">Pedido #{pedido.numero}</p>
               </div>
-              <Insignia color={COLOR_ESTADO[pedido.estado]}>{ESTADOS_PEDIDO[pedido.estado]}</Insignia>
+              <Insignia color={COLOR_ESTADO[pedido.estado]}>
+                {confirmandoPago ? "Confirmando pago" : ESTADOS_PEDIDO[pedido.estado]}
+              </Insignia>
             </div>
             <div className="relative mt-5 flex items-end gap-3">
               <p className="font-display text-4xl font-bold tabular-nums leading-none">{total}</p>
@@ -200,9 +202,9 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
             </ul>
             <dl className="divide-y divide-dashed divide-zinc-200 border-t border-zinc-200 text-sm">
               <Fila titulo="Total">{total}</Fila>
-              {pendiente && pedido.vence_at ? (
+              {pendiente && pedido.vence_at && !confirmandoPago ? (
                 <Fila titulo={pedido.medio === "efectivo" ? "Retiralo hasta" : "Pagá hasta"}>
-                  {venceElDiaDelTurno ? "El día de tu turno" : `${formatFechaHora(pedido.vence_at, tz)} h`}
+                  {venceElDiaDelTurno ? "El día de tu turno" : formatFechaHora(pedido.vence_at, tz)}
                 </Fila>
               ) : null}
               {pedido.turno ? (
@@ -248,7 +250,7 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
             </dl>
             <Aviso tipo="info" className="mt-3">
               Poné <strong>Pedido #{pedido.numero}</strong> en el concepto
-              {pedido.vence_at ? ` y transferí antes del ${formatFechaHora(pedido.vence_at, tz)} h` : ""}. Después avisale al negocio.
+              {pedido.vence_at ? ` y transferí antes del ${formatFechaHora(pedido.vence_at, tz)}` : ""}. Después avisale al negocio.
             </Aviso>
             {neg.telefono ? (
               <a
@@ -270,7 +272,7 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
               {venceElDiaDelTurno && pedido.turno
                 ? `Lo retirás y pagás el día de tu turno (${formatFechaLarga(pedido.turno.inicio, tz)}).`
                 : pedido.vence_at
-                  ? `Lo retirás y pagás en el local hasta el ${formatFechaHora(pedido.vence_at, tz)} h.`
+                  ? `Lo retirás y pagás en el local hasta el ${formatFechaHora(pedido.vence_at, tz)}.`
                   : "Lo retirás y pagás en el local."}{" "}
               Después de esa fecha los productos vuelven a la venta.
             </p>
@@ -331,12 +333,12 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
           <div className="mt-6 space-y-4">
             <Aviso tipo="info">
               <p className="font-semibold">Guardá este link</p>
-              <p className="mt-0.5">Con él podés ver tu pedido{pendiente ? " o cancelarlo" : ""} cuando quieras, sin crear una cuenta.</p>
+              <p className="mt-0.5">Con él podés ver tu pedido{pendiente && !confirmandoPago ? " o cancelarlo" : ""} cuando quieras, sin crear una cuenta.</p>
               <div className="mt-2">
                 <BotonCopiar texto={link} />
               </div>
             </Aviso>
-            {pendiente ? <CancelarPedido token={token} /> : null}
+            {pendiente && !confirmandoPago ? <CancelarPedido token={token} /> : null}
           </div>
         ) : null}
 
