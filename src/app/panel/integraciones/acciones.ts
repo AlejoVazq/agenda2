@@ -54,6 +54,20 @@ export async function desconectarMercadoPago(): Promise<EstadoAccion> {
   const sesion = await sesionParaAccion({ soloDueno: true });
   if (!sesion) return { error: "Solo el dueño puede desconectar Mercado Pago." };
   if (!sesion.habilitado) return { error: MENSAJE_SOLO_LECTURA };
+  // Sin la cuenta conectada no se puede consultar un pago: uno en camino quedaría sin registrar.
+  const esperando = await comoUsuario(sesion.userId, (tx) =>
+    tx.uno<{ n: number }>(sql`
+      select count(*)::int as n from public.pedidos
+      where negocio_id = ${sesion.negocio.id} and medio = 'mercadopago' and estado = 'pendiente' and vence_at > now()`),
+  );
+  const n = esperando?.n ?? 0;
+  if (n > 0) {
+    return {
+      error: `Hay ${n === 1 ? "1 pedido" : `${n} pedidos`} esperando el pago por Mercado Pago. Esperá a que ${
+        n === 1 ? "lo paguen o venza" : "los paguen o venzan"
+      } (tienen 30 minutos) o ${n === 1 ? "cancelalo" : "cancelalos"} en Pedidos, y después desconectá la cuenta.`,
+    };
+  }
   const integracion = await buscarIntegracion(sesion.negocio.id, "mercadopago");
   if (integracion) await borrarIntegracion(integracion.id);
   revalidatePath(RUTA);

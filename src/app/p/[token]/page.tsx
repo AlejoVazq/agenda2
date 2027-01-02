@@ -44,12 +44,16 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
 
   // Vuelta desde Mercado Pago: se verifica el pago contra la API (no se confía en la URL).
   // El webhook hace lo mismo; lo que llegue primero lo registra y el otro no repite nada.
+  let sinVerificar = false;
   if (
     pagoId &&
     /^\d{1,20}$/.test(pagoId) &&
     (guardado.estado === "pendiente" || guardado.estado === "vencido" || guardado.estado === "cancelado")
   ) {
-    await procesarPagoYAvisar(guardado.negocio_id, pagoId, guardado.id).catch((e) => console.error("[pago] vuelta pedido", e));
+    await procesarPagoYAvisar(guardado.negocio_id, pagoId, guardado.id).catch((e) => {
+      console.error("[pago] vuelta pedido", e);
+      sinVerificar = true;
+    });
   }
 
   const [pedido, apariencia] = await Promise.all([verPedido(token), aparienciaNegocio(guardado.negocio_id)]);
@@ -62,6 +66,8 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
   const pendiente = pedido.estado === "pendiente";
   const recienPagado = Boolean(pagoId) && pedido.estado === "pagado";
   const vueltaSinPagar = pendiente && pedido.medio === "mercadopago" && estadoVuelta && estadoVuelta !== "approved" && estadoVuelta !== "null";
+  // Volvió de pagar y todavía no lo pudimos consultar: que no pague otra vez.
+  const confirmandoPago = sinVerificar && pendiente && estadoVuelta === "approved";
   const link = `${env.siteUrl}/p/${token}`;
   // Efectivo con turno: el plazo termina al final del día del turno.
   const venceElDiaDelTurno =
@@ -72,6 +78,12 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
   let encabezado: { titulo: string; texto: string; icono: "ok" | "reloj" } | null = null;
   if (recienPagado) {
     encabezado = { titulo: "¡Pago confirmado!", texto: `Ya podés retirar tu pedido en ${neg.nombre}.`, icono: "ok" };
+  } else if (confirmandoPago) {
+    encabezado = {
+      titulo: "Estamos confirmando tu pago",
+      texto: "Mercado Pago todavía no nos contestó. No pagues de nuevo: te avisamos por mail apenas se acredite.",
+      icono: "reloj",
+    };
   } else if (pendiente && pedido.medio === "mercadopago" && (nuevo || pagoId)) {
     encabezado = {
       titulo: "¡Ya casi!",
@@ -140,7 +152,7 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
           </Aviso>
         ) : null}
 
-        {pendiente && pedido.medio === "mercadopago" ? (
+        {pendiente && pedido.medio === "mercadopago" && !confirmandoPago ? (
           <div className="mb-4">
             <PagarPedido token={token} monto={total} />
           </div>

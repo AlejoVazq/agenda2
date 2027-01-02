@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { procesarPagoYAvisar } from "@/lib/eventos";
+import { PagoSinVerificar } from "@/lib/mercadopago";
 
 // Notificaciones de Mercado Pago (webhooks e IPN). La URL incluye el negocio
 // para saber con qué cuenta consultar el pago. No se confía en el contenido:
@@ -26,8 +27,8 @@ export async function POST(request: NextRequest) {
     const resultado = await procesarPagoYAvisar(negocioId, pagoId);
     return NextResponse.json({ ok: true, resultado });
   } catch (e) {
-    console.error("[mercadopago webhook]", e);
-    // 500: Mercado Pago reintenta más tarde.
+    console.error("[mercadopago webhook]", e instanceof PagoSinVerificar ? e.message : e);
+    // 500: Mercado Pago reintenta más tarde. Con un 200 el pago se perdería.
     return NextResponse.json({ ok: false }, { status: 500 });
   }
 }

@@ -220,6 +220,13 @@ export async function crearPagoPedido(pedidoId: string): Promise<string | null> 
   return (acceso.integracion.config.modo === "prueba" ? cuerpo.sandbox_init_point : null) ?? cuerpo.init_point ?? null;
 }
 
+/**
+ * No se pudo saber si el pago es bueno: Mercado Pago no respondió, rechazó el token o la
+ * cuenta ya no está conectada. Nunca tratarlo como "no hay pago": quien llama tiene que
+ * volver a intentar (el webhook contesta 500 y Mercado Pago avisa de nuevo más tarde).
+ */
+export class PagoSinVerificar extends Error {}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Qué pagó: la seña de un turno (uuid suelto) o un pedido ("pedido:<uuid>"). */
@@ -237,6 +244,8 @@ function referenciaDePago(ref: string | null | undefined): { tipo: "turno" | "pe
  * turno o el pago de un pedido de ese negocio, lo registra. Idempotente: se puede
  * llamar desde el webhook y desde la página de vuelta sin duplicar nada. `esperado` (el
  * id del turno o del pedido de la página de vuelta) evita registrar un pago ajeno.
+ * Devuelve null si el pago no existe o no es nuestro; si no se pudo consultar, lanza
+ * PagoSinVerificar.
  */
 export async function procesarPago(
   negocioId: string,
@@ -245,16 +254,14 @@ export async function procesarPago(
 ): Promise<{ resultado: ResultadoPago; tipo: "turno" | "pedido"; id: string } | null> {
   if (!/^\d{1,20}$/.test(pagoId)) return null;
   const acceso = await accesoNegocio(negocioId);
-  if (!acceso) return null;
+  if (!acceso) throw new PagoSinVerificar(`pago ${pagoId}: el negocio ${negocioId} no tiene Mercado Pago conectado`);
 
   const r = await fetch(`${API}/v1/payments/${pagoId}`, {
     headers: { Authorization: `Bearer ${acceso.token}` },
     signal: AbortSignal.timeout(10_000),
   });
-  if (!r.ok) {
-    console.error("[mercadopago] pago", pagoId, r.status);
-    return null;
-  }
+  if (r.status === 404) return null;
+  if (!r.ok) throw new PagoSinVerificar(`pago ${pagoId}: Mercado Pago respondió ${r.status}`);
   const pago = (await r.json()) as {
     id: number;
     status: string;
