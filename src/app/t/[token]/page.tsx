@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { procesarPagoYAvisar } from "@/lib/eventos";
 import { fechaLocalISO, formatFechaHora, formatFechaLarga, formatHora, formatPrecio } from "@/lib/fechas";
 import { getTurnoPublico, linkWhatsApp } from "@/lib/publico";
+import { rutaReservarDeNuevo } from "@/lib/rutas";
 import { comoServidor, sql } from "@/lib/db";
 import { ESTADOS_TURNO } from "@/lib/tipos";
 import { CambiarTurno } from "./cambiar";
@@ -234,6 +235,16 @@ export default async function PaginaTurno({ params, searchParams }: PageProps<"/
 
         {nueva && activo && !pasado && !esperandoSena ? <Recomendados slug={turno.negocio.slug} token={token} /> : null}
 
+        {!activo || pasado ? (
+          <BotonLink
+            href={rutaReservarDeNuevo(turno.negocio.slug, turno.servicio_id, turno.profesional_id)}
+            variante={opinion.puede && !opinion.resena ? "secundario" : "primario"}
+            className="mt-4 w-full"
+          >
+            Volver a reservar
+          </BotonLink>
+        ) : null}
+
         {opinion.puede || opinion.resena ? (
           <Opinar token={token} negocio={turno.negocio.nombre} profesional={turno.profesional} datos={opinion} />
         ) : null}
@@ -320,7 +331,7 @@ export default async function PaginaTurno({ params, searchParams }: PageProps<"/
 
         <div className="mt-8 text-center">
           <BotonLink href={`/n/${turno.negocio.slug}`} variante="fantasma">
-            {activo ? `Ir a ${turno.negocio.nombre}` : "Reservar otro turno"}
+            Ir a {turno.negocio.nombre}
           </BotonLink>
         </div>
         <footer className="mt-10 flex justify-center">

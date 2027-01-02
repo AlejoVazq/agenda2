@@ -55,8 +55,9 @@ function datosEstructurados(negocio: NegocioPublico, imagen: string | null) {
   }).replace(/</g, "\\u003c");
 }
 
-export default async function PaginaNegocio({ params }: PageProps<"/n/[slug]">) {
+export default async function PaginaNegocio({ params, searchParams }: PageProps<"/n/[slug]">) {
   const { slug } = await params;
+  const { servicio, profesional } = await searchParams;
   const negocio = await getNegocioPublico(slug);
   if (!negocio) notFound();
 
@@ -178,9 +179,17 @@ export default async function PaginaNegocio({ params }: PageProps<"/n/[slug]">) 
       </header>
 
       <main className="relative mx-auto -mt-10 max-w-xl px-4 pb-16">
-        <div className="animate-aparecer rounded-[2rem] bg-white p-4 shadow-flotante ring-1 ring-zinc-200/60 retraso-2 sm:p-6">
+        <div
+          id="reserva"
+          className="animate-aparecer scroll-mt-4 rounded-[2rem] bg-white p-4 shadow-flotante ring-1 ring-zinc-200/60 retraso-2 sm:p-6"
+        >
           {negocio.reservas_habilitadas ? (
-            <Reserva negocio={negocio} hoy={fechaLocalISO(new Date(), negocio.zona_horaria)} valoraciones={resenas.porProfesional} />
+            <Reserva
+              negocio={negocio}
+              hoy={fechaLocalISO(new Date(), negocio.zona_horaria)}
+              valoraciones={resenas.porProfesional}
+              inicial={{ servicio, profesional }}
+            />
           ) : (
             <div className="space-y-3 px-2 py-8 text-center">
               <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-zinc-100 text-zinc-500" aria-hidden>

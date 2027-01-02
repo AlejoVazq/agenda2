@@ -119,9 +119,21 @@ async function pedidosResena() {
   // Sin mail configurado no se reclaman: quedarían marcados como enviados.
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return { omitido: true };
   const pendientes = await comoServidor((tx) =>
-    tx.varios<{ turno_id: string; token: string; cliente: string; email: string; servicio: string; profesional: string; negocio: string }>(
-      sql`select * from public.reclamar_pedidos_resena(100)`,
-    ),
+    tx.varios<{
+      turno_id: string;
+      token: string;
+      cliente: string;
+      email: string;
+      servicio: string;
+      profesional: string;
+      negocio: string;
+      slug: string;
+      servicio_id: string;
+      profesional_id: string;
+    }>(sql`
+      select r.*, t.servicio_id, t.profesional_id
+      from public.reclamar_pedidos_resena(100) r
+      join public.turnos t on t.id = r.turno_id`),
   );
   const fallidos: string[] = [];
   for (const p of pendientes) {

@@ -135,7 +135,7 @@ Hoy tiene que cancelar y volver a reservar; muchos cancelan y no vuelven.
 
 Archivos: `src/app/n/[slug]/page.tsx`, `src/app/n/[slug]/reserva.tsx`, `src/app/t/[token]/page.tsx`, `src/lib/email/plantillas.ts`.
 
-1. `/n/[slug]?servicio=<id>&profesional=<id>` abre la reserva en "Día y horario" con eso elegido. Si alguno ya no está, arranca desde el principio.
+1. `/n/[slug]?servicio=<id>&profesional=<id>&paso=horario` abre la reserva en "Día y horario" con eso elegido. Si alguno ya no está, arranca desde el principio.
 2. En un turno que ya pasó o se canceló, "Volver a reservar" lleva ahí. También en el mail que pide la opinión.
 
 ### Tarea 12. Clientes que hace rato no vienen
@@ -183,7 +183,7 @@ Comisiones y caja diaria, paquetes y abonos, recursos compartidos (un lavacabeza
 - [x] Tarea 8
 - [x] Tarea 9
 - [x] Tarea 10
-- [ ] Tarea 11
+- [x] Tarea 11
 - [ ] Tarea 12
 - [x] Tarea 13
 - [ ] Tarea 14

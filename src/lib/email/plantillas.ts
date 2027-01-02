@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { formatFechaHora, formatFechaLarga, formatHora, formatPrecio } from "@/lib/fechas";
 import { MARCA } from "@/lib/marca";
 import { DIAS_GRACIA } from "@/lib/suscripcion";
+import { rutaReservarDeNuevo } from "@/lib/rutas";
 import type { Email } from "./enviar";
 import { linkWhatsApp } from "@/lib/whatsapp";
 
@@ -241,9 +242,19 @@ export function emailRecordatorio(para: string, d: DatosTurnoEmail): Email {
 /** Unas horas después del turno: pide la opinión, con el link a la página del turno. */
 export function emailPedidoResena(
   para: string,
-  d: { token: string; cliente: string; servicio: string; profesional: string; negocio: string },
+  d: {
+    token: string;
+    cliente: string;
+    servicio: string;
+    servicio_id: string;
+    profesional: string;
+    profesional_id: string;
+    negocio: string;
+    slug: string;
+  },
 ): Email {
   const link = `${env.siteUrl}/t/${d.token}#opinar`;
+  const reservar = env.siteUrl + rutaReservarDeNuevo(d.slug, d.servicio_id, d.profesional_id);
   const nombre = d.cliente.split(" ")[0] || "";
   const titulo = `¿Cómo te fue en ${d.negocio}?`;
   const intro = `Hola${nombre ? ` ${nombre}` : ""}, gracias por venir. ¿Nos contás cómo te fue con ${d.profesional} (${d.servicio})? Te lleva menos de un minuto y ayuda a otros clientes.`;
@@ -259,11 +270,12 @@ export function emailPedidoResena(
       <p style="margin:0 0 16px">${estrellas}</p>
       <p style="margin:0 0 8px"><a href="${escapar(link)}" style="display:inline-block;background:#1f4d3a;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px">Dejar mi opinión</a></p>
       <p style="margin:16px 0 0;font-size:12px;color:#776f63">Se publica con tu nombre y la inicial del apellido. Podés opinar hasta 60 días después del turno.</p>
+      <p style="margin:20px 0 0;padding-top:16px;border-top:1px solid #eee;font-size:14px;color:#5a544b">¿Dejás agendado el próximo? <a href="${escapar(reservar)}" style="color:#1f4d3a;font-weight:bold">Volver a reservar</a></p>
     </td></tr></table>
     <p style="font-size:11px;color:#a59d94;margin-top:16px">Turnos online con ${escapar(MARCA.nombre)}</p>
   </td></tr></table>
 </body></html>`;
-  const texto = [`${d.negocio} — ${titulo}`, intro, "", `Dejar mi opinión: ${link}`].join("\n");
+  const texto = [`${d.negocio} — ${titulo}`, intro, "", `Dejar mi opinión: ${link}`, "", `¿Dejás agendado el próximo? Volver a reservar: ${reservar}`].join("\n");
   return { para, nombreRemitente: d.negocio, asunto: titulo, html, texto };
 }
 

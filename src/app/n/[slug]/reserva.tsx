@@ -22,9 +22,12 @@ export function Reserva({
   negocio,
   hoy,
   valoraciones = {},
+  inicial = {},
 }: {
   negocio: NegocioPublico;
   hoy: string;
+  /** Lo que viene elegido en el link de "Volver a reservar", sin validar. */
+  inicial?: { servicio?: unknown; profesional?: unknown };
   /** Promedio de reseñas por profesional (vacío si el negocio no las muestra). */
   valoraciones?: Record<string, { promedio: number; cantidad: number }>;
 }) {
@@ -37,9 +40,15 @@ export function Reserva({
   // Con un solo profesional no se pregunta "¿con quién?".
   const conPasoProfesional = profesionales.length > 1;
   const pasos = conPasoProfesional ? PASOS : PASOS.slice(1);
-  const [servicio, setServicio] = useState<ServicioPublico | null>(null);
   // null = todavía no eligió; CUALQUIERA = le da lo mismo.
-  const [profesionalId, setProfesionalId] = useState<string | null>(conPasoProfesional ? null : (profesionales[0]?.id ?? CUALQUIERA));
+  const [profesionalId, setProfesionalId] = useState<string | null>(
+    conPasoProfesional
+      ? (profesionales.find((p) => p.id === inicial.profesional)?.id ?? null)
+      : (profesionales[0]?.id ?? CUALQUIERA),
+  );
+  const [servicio, setServicio] = useState<ServicioPublico | null>(
+    () => negocio.servicios.find((s) => s.id === inicial.servicio && profesionalId && s.profesional_ids?.includes(profesionalId)) ?? null,
+  );
   const [horario, setHorario] = useState<HorarioLibre | null>(null);
   // Lo escrito se guarda acá para que siga estando al ir y volver entre pasos.
   const [datos, setDatos] = useState({ nombre: "", telefono: "", email: "" });
