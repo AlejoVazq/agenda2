@@ -1357,6 +1357,33 @@ await prueba("whatsapp: recordatorios con marca propia", async () => {
 const DIA = 86_400_000;
 const msHasta = (fecha) => new Date(fecha).getTime() - Date.now();
 
+await prueba("aviso a mano: cada uno marca los turnos que ve y al cambiar de horario vuelve a estar sin avisar", async () => {
+  const t = await uno(
+    `insert into public.turnos (negocio_id, profesional_id, servicio_id, cliente_id, inicio, fin)
+     select negocio_id, $1, servicio_id, cliente_id, now() + interval '40 days', now() + interval '40 days 30 minutes'
+     from public.turnos where negocio_id = $2 and cliente_id is not null limit 1
+     returning id`,
+    [profAna, negA],
+  );
+  const aviso = async () => (await uno("select aviso_wa_at from public.turnos where id = $1", [t.id])).aviso_wa_at;
+  const marcar = (usuario) =>
+    como(usuario, async () => (await db.query("update public.turnos set aviso_wa_at = now() where id = $1", [t.id])).affectedRows);
+
+  assert.equal(await aviso(), null);
+  assert.equal(await marcar("eva"), 0, "la empleada no marca un turno de otra agenda");
+  assert.equal(await marcar("beto"), 0, "otro negocio no lo toca");
+  assert.equal(await marcar("ana"), 1);
+  assert.ok(await aviso());
+
+  // Otros cambios no lo tocan; cambiar el horario, sí: lo avisado ya no vale.
+  await como("ana", () => q("update public.turnos set notas = 'Viene con el hijo' where id = $1", [t.id]));
+  assert.ok(await aviso());
+  await como("ana", () =>
+    q("update public.turnos set inicio = inicio + interval '1 day', fin = fin + interval '1 day' where id = $1", [t.id]),
+  );
+  assert.equal(await aviso(), null);
+});
+
 await prueba("suscripción: el negocio nuevo arranca con 7 días de prueba y el dueño no puede tocarla", async () => {
   const s = await como("ana", async () => (await uno("select public.mi_suscripcion() as s")).s);
   assert.equal(s.estado, "prueba");

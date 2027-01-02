@@ -80,6 +80,10 @@ export default async function InicioPanel({ searchParams }: PageProps<"/panel">)
   }
   const pendientes = pasos.filter((p) => !p.hecho);
   const siguiente = proximoTurno([...turnosHoy, ...proximos]);
+  const manana = sumarDias(hoy, 1);
+  const sinAvisar = proximos.filter(
+    (t) => t.estado !== "completado" && !t.aviso_wa_at && fechaLocalISO(t.inicio, tz) === manana,
+  ).length;
 
   return (
     <>
@@ -197,7 +201,7 @@ export default async function InicioPanel({ searchParams }: PageProps<"/panel">)
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section>
+        <section className="min-w-0">
           <h2 className="mb-3 flex items-center gap-2 font-bold">
             Hoy <Insignia color="violeta">{turnosHoy.length}</Insignia>
           </h2>
@@ -207,10 +211,17 @@ export default async function InicioPanel({ searchParams }: PageProps<"/panel">)
             <ListaTurnos turnos={turnosHoy} tz={tz} />
           )}
         </section>
-        <section>
-          <h2 className="mb-3 flex items-center gap-2 font-bold">
-            Próximos 7 días <Insignia>{proximos.length}</Insignia>
-          </h2>
+        <section className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h2 className="flex items-center gap-2 font-bold">
+              Próximos 7 días <Insignia>{proximos.length}</Insignia>
+            </h2>
+            {sinAvisar ? (
+              <Link href="/panel/turnos/avisar" className="text-sm font-semibold text-marca-700 hover:underline">
+                Avisar a los de mañana ({sinAvisar})
+              </Link>
+            ) : null}
+          </div>
           {proximos.length === 0 ? (
             <Vacio titulo="Sin turnos próximos" descripcion="Compartí tu link para empezar a recibir reservas." />
           ) : (

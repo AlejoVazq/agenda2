@@ -65,7 +65,14 @@ export default async function PaginaTurnos({ searchParams }: PageProps<"/panel/t
     <>
       <EncabezadoPagina
         titulo="Turnos"
-        acciones={<BotonLink href="/panel/agenda?nuevo=1">+ Nuevo turno</BotonLink>}
+        acciones={
+          <>
+            <BotonLink href="/panel/turnos/avisar" variante="secundario">
+              Avisar por WhatsApp
+            </BotonLink>
+            <BotonLink href="/panel/agenda?nuevo=1">+ Nuevo turno</BotonLink>
+          </>
+        }
       />
 
       <form className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">

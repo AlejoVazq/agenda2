@@ -7,17 +7,21 @@ import { requerirPanel } from "@/lib/auth";
 import { comoUsuario, sql } from "@/lib/db";
 import { SELECT_TURNO, type TurnoConDetalle } from "@/lib/datos-panel";
 import { env } from "@/lib/env";
-import { fechaLocalISO, formatFechaLarga, formatHora, formatPrecio } from "@/lib/fechas";
+import { fechaLocalISO, formatFechaCorta, formatFechaLarga, formatHora, formatPrecio } from "@/lib/fechas";
+import { mensajeRecordatorio } from "@/lib/mensajes";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { ESTADOS_PAGO, ESTADOS_TURNO, type EstadoPago } from "@/lib/tipos";
 import { COLUMNAS_TURNO_FIJO, describirTurnoFijo, listarFechas, type TurnoFijo } from "@/lib/turnos-fijos";
 import { terminarTurnoFijo } from "../../agenda/acciones";
 import { marcarSenaDevuelta, marcarSenaPagada } from "../acciones";
+import { EnlaceRecordatorio } from "../avisar/avisar";
 import { AccionesEstado, FormularioNotas, FormularioReprogramar } from "../formularios";
 
 export const metadata: Metadata = { title: "Turno" };
 
 const COLOR = { pendiente: "ambar", confirmado: "verde", cancelado: "rojo", completado: "gris", ausente: "rojo" } as const;
+const claseMensaje =
+  "inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800 hover:bg-emerald-100";
 
 export default async function PaginaTurno({ params }: PageProps<"/panel/turnos/[id]">) {
   const { id } = await params;
@@ -79,7 +83,13 @@ export default async function PaginaTurno({ params }: PageProps<"/panel/turnos/[
               },
           {
             titulo: "Recordatorio",
-            texto: `Hola ${nombre}! Te recuerdo tu turno de ${t.servicio?.nombre} el ${cuando} en ${negocio.nombre}${negocio.direccion ? ` (${negocio.direccion})` : ""}. Si no podés venir, avisame o cancelalo acá: ${linkCliente}`,
+            texto: mensajeRecordatorio({
+              cliente: nombreCliente ?? "",
+              servicio: t.servicio?.nombre ?? "",
+              inicio: t.inicio,
+              link: linkCliente,
+              negocio,
+            }),
           },
           {
             titulo: "Avisar un cambio",
@@ -205,16 +215,22 @@ export default async function PaginaTurno({ params }: PageProps<"/panel/turnos/[
           <h2 className="mb-1 font-bold">Escribirle por WhatsApp</h2>
           <p className="mb-3 text-sm text-zinc-600">Abre WhatsApp con el mensaje listo para enviar.</p>
           <div className="flex flex-wrap gap-2">
-            {mensajes.map((m) => (
-              <a
-                key={m.titulo}
-                href={linkWhatsApp(t.cliente!.telefono, m.texto)}
-                target="_blank"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
-              >
-                {m.titulo}
-              </a>
-            ))}
+            {mensajes.map((m) => {
+              const href = linkWhatsApp(t.cliente!.telefono, m.texto);
+              return m.titulo === "Recordatorio" ? (
+                <EnlaceRecordatorio
+                  key={m.titulo}
+                  id={t.id}
+                  whatsapp={href}
+                  avisado={t.aviso_wa_at ? `el ${formatFechaCorta(t.aviso_wa_at, tz)}` : null}
+                  className={claseMensaje}
+                />
+              ) : (
+                <a key={m.titulo} href={href} target="_blank" className={claseMensaje}>
+                  {m.titulo}
+                </a>
+              );
+            })}
           </div>
         </Tarjeta>
       ) : null}

@@ -90,6 +90,29 @@ export async function guardarNotas(id: string, _prev: EstadoAccion, formData: Fo
   return { ok: true, mensaje: "Notas guardadas." };
 }
 
+/** Anota (o borra) que ya se le recordó el turno al cliente por WhatsApp. */
+export async function marcarAvisado(id: string, avisado: boolean): Promise<EstadoAccion> {
+  const sesion = await sesionParaAccion();
+  if (!sesion) return { error: "No tenés permiso." };
+  const datos = z.object({ id: z.uuid(), avisado: z.boolean() }).safeParse({ id, avisado });
+  if (!datos.success) return { error: "Turno inválido." };
+
+  let n: number;
+  try {
+    n = await comoUsuario(sesion.userId, (tx) =>
+      tx.ejecutar(sql`
+        update public.turnos set aviso_wa_at = ${datos.data.avisado ? sql`now()` : sql`null`}
+        where id = ${datos.data.id}`),
+    );
+  } catch (e) {
+    return { error: mensajeDeError(e) };
+  }
+  if (!n) return { error: "No encontramos el turno." };
+
+  revalidatePath("/panel", "layout");
+  return { ok: true };
+}
+
 /** La seña se cobró por fuera de Mercado Pago (efectivo, transferencia). */
 export async function marcarSenaPagada(id: string): Promise<EstadoAccion> {
   const sesion = await sesionParaAccion();

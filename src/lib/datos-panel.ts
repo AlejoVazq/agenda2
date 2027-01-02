@@ -14,6 +14,8 @@ export type TurnoConDetalle = {
   pago_estado: EstadoPago | null;
   /** Si salió de un turno fijo (semanal o cada 2 semanas). */
   turno_fijo_id: string | null;
+  /** Cuándo se le recordó a mano por WhatsApp. */
+  aviso_wa_at: string | null;
   nombre_reserva: string | null;
   email_reserva: string | null;
   profesional_id: string;
@@ -30,7 +32,7 @@ export type TurnoConDetalle = {
 
 /** Columnas y joins de un turno con su detalle. Corre con la sesión del usuario (RLS). */
 export const SELECT_TURNO: Fragmento = sql`
-  select t.id, t.inicio, t.fin, t.estado, t.precio, t.notas, t.origen, t.pago_estado, t.turno_fijo_id,
+  select t.id, t.inicio, t.fin, t.estado, t.precio, t.notas, t.origen, t.pago_estado, t.turno_fijo_id, t.aviso_wa_at,
          t.nombre_reserva, t.email_reserva, t.profesional_id, t.servicio_id,
          json_build_object('nombre', s.nombre, 'duracion_min', s.duracion_min) as servicio,
          json_build_object('nombre', p.nombre, 'color', p.color) as profesional,

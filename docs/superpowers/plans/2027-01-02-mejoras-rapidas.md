@@ -181,7 +181,7 @@ Comisiones y caja diaria, paquetes y abonos, recursos compartidos (un lavacabeza
 - [x] Tarea 6
 - [x] Tarea 7
 - [x] Tarea 8
-- [ ] Tarea 9
+- [x] Tarea 9
 - [ ] Tarea 10
 - [ ] Tarea 11
 - [ ] Tarea 12
