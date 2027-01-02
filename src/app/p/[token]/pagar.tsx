@@ -1,11 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
-import { BotonEnviar, MensajeAccion } from "@/components/formularios";
+import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { pagarPedido } from "./acciones";
 
 export function PagarPedido({ token, monto }: { token: string; monto: string }) {
-  const [estado, accion] = useActionState(pagarPedido.bind(null, token), {});
+  const { estado, accion } = useFormulario(pagarPedido.bind(null, token));
   return (
     <form action={accion} className="space-y-2">
       <MensajeAccion estado={estado} />

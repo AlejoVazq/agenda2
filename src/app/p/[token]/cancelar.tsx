@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { BotonEnviar, MensajeAccion } from "@/components/formularios";
+import { useState } from "react";
+import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { Boton } from "@/components/ui";
 import { cancelarPedido } from "./acciones";
 
 export function CancelarPedido({ token }: { token: string }) {
-  const [estado, accion] = useActionState(cancelarPedido.bind(null, token), {});
+  const { estado, accion } = useFormulario(cancelarPedido.bind(null, token));
   const [confirmar, setConfirmar] = useState(false);
 
   if (estado.ok) return <MensajeAccion estado={estado} />;

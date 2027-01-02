@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { Aviso, Boton, Campo, Casilla, Input, Select, Textarea } from "@/components/ui";
@@ -124,12 +124,12 @@ export function FormularioReprogramar({
 }
 
 export function FormularioNotas({ id, notas }: { id: string; notas: string | null }) {
-  const [estado, accion] = useActionState(guardarNotas.bind(null, id), {});
+  const { estado, accion, valor, intento } = useFormulario(guardarNotas.bind(null, id));
   return (
-    <form action={accion} className="space-y-3" noValidate>
+    <form key={intento} action={accion} className="space-y-3" noValidate>
       <MensajeAccion estado={estado} />
       <Campo etiqueta="Notas internas" htmlFor="notas" errores={estado.errores?.notas} ayuda="El cliente no las ve.">
-        <Textarea id="notas" name="notas" rows={3} defaultValue={notas ?? ""} />
+        <Textarea id="notas" name="notas" rows={3} defaultValue={valor("notas", notas)} />
       </Campo>
       <BotonEnviar variante="secundario">Guardar notas</BotonEnviar>
     </form>

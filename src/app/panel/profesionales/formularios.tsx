@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { BotonAccion } from "@/components/boton-accion";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { Aviso, Boton, Campo, Casilla, Input, cx } from "@/components/ui";
@@ -70,7 +70,7 @@ type Franja = { dia_semana: number; desde: string; hasta: string };
 const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0];
 
 export function EditorHorarios({ profesionalId, horarios }: { profesionalId: string; horarios: Horario[] }) {
-  const [estado, accion] = useActionState(guardarHorarios.bind(null, profesionalId), {});
+  const { estado, accion } = useFormulario(guardarHorarios.bind(null, profesionalId));
   const [franjas, setFranjas] = useState<Franja[]>(
     horarios.map((h) => ({ dia_semana: h.dia_semana, desde: h.desde.slice(0, 5), hasta: h.hasta.slice(0, 5) })),
   );
@@ -192,7 +192,7 @@ export function EditorHorarioFecha({
   especiales: HorarioFecha[];
   hoy: string;
 }) {
-  const [estado, accion] = useActionState(guardarHorarioFecha.bind(null, profesionalId), {});
+  const { estado, accion } = useFormulario(guardarHorarioFecha.bind(null, profesionalId));
   const [fecha, setFecha] = useState("");
   const [cerrado, setCerrado] = useState(false);
   const [franjas, setFranjas] = useState<FranjaDia[]>([]);
