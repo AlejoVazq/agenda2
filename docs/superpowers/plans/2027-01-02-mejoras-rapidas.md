@@ -104,14 +104,68 @@ Archivos: `src/lib/email/*`, `README.md`.
 
 ## Tanda 2: funciones chicas (cada una en su commit)
 
-Se detallan al terminar la tanda 1. Candidatas, en orden:
+Salen de la comparación con otras apps de turnos: son las que un local usa todos los días y se hacen en poco tiempo. Las migraciones se prueban primero en `scripts/test-db.mjs` (la prueba se escribe antes y se la ve fallar).
 
-1. Lista "Avisar los turnos de mañana": un botón de WhatsApp por turno y marca de avisado.
-2. El cliente cambia el día o la hora desde su link, con las mismas reglas que para cancelar.
-3. "Volver a reservar" con el mismo servicio y profesional ya elegidos.
-4. Clientes que hace rato no vuelven, según cada cuánto venía cada uno.
-5. Cartel con código QR para imprimir.
-6. Descargar los turnos en una planilla y cargar clientes desde una planilla.
+### Tarea 9. Avisar los turnos por WhatsApp, de a uno y sin olvidarse
+
+Archivos: `db/migraciones/0025_aviso_a_mano.sql`, `scripts/test-db.mjs`, `src/lib/mensajes.ts`, `src/app/panel/turnos/avisar/*`, `src/app/panel/turnos/acciones.ts`, `src/app/panel/turnos/page.tsx`, `src/app/panel/turnos/[id]/page.tsx`, `src/app/panel/page.tsx`.
+
+El recordatorio por mail sale solo, pero en la Argentina la gente mira el WhatsApp. El envío automático cuesta plata y pide una cuenta de Meta; esto es gratis: el mensaje ya escrito, un toque por turno.
+
+1. `turnos.aviso_wa_at`: cuándo se le avisó a mano. La escribe el panel (con RLS, cada uno la suya). Si el turno cambia de horario, vuelve a estar sin avisar.
+2. Pantalla `/panel/turnos/avisar`: los turnos por venir de un día, con "Avisar" en cada uno (abre WhatsApp con el recordatorio escrito y lo marca). Los ya avisados muestran la hora y se pueden volver a avisar o desmarcar. Arranca en mañana; si mañana no hay turnos, en el primer día con turnos de los próximos.
+3. En el inicio, un acceso "Mañana hay N turnos sin avisar". En "Turnos", un botón a la pantalla. "Recordatorio" en el detalle del turno también lo marca.
+4. Si el negocio está en solo lectura, WhatsApp se abre igual y avisa que no se pudo marcar.
+
+### Tarea 10. El cliente cambia el día o la hora desde su link
+
+Archivos: `db/migraciones/0026_cambiar_turno.sql`, `scripts/test-db.mjs`, `src/app/t/[token]/*`, `src/lib/publico.ts`, `src/lib/errores.ts`, `src/lib/email/*`, `src/app/n/[slug]/reserva.tsx` (lo que se comparte pasa a `src/components/horarios.tsx`).
+
+Hoy tiene que cancelar y volver a reservar; muchos cancelan y no vuelven.
+
+1. Mismo servicio, mismo profesional, misma duración y mismo precio. Solo cambian el día y la hora.
+2. Las mismas reglas que para cancelar (`public.cancelable_hasta`) y los mismos horarios que ofrece la reserva, contando como libre el horario que ya tiene.
+3. No se puede si falta pagar la seña, si el negocio no toma reservas, o si el servicio ya no se reserva online con esa persona: ahí la página dice que le escriba al local.
+4. Si el negocio confirma a mano, el turno cambiado vuelve a quedar pendiente.
+5. Avisa por mail al equipo (con el horario anterior) y al cliente, y actualiza Google. El recordatorio se vuelve a mandar.
+6. Solo la ejecuta el servidor, con límite por IP. El candado por local y la restricción de superposición cuidan los cambios simultáneos.
+7. Un pedido en efectivo atado al turno acompaña el cambio: se guarda hasta el final del día nuevo.
+
+### Tarea 11. Volver a reservar lo mismo
+
+Archivos: `src/app/n/[slug]/page.tsx`, `src/app/n/[slug]/reserva.tsx`, `src/app/t/[token]/page.tsx`, `src/lib/email/plantillas.ts`.
+
+1. `/n/[slug]?servicio=<id>&profesional=<id>` abre la reserva en "Día y horario" con eso elegido. Si alguno ya no está, arranca desde el principio.
+2. En un turno que ya pasó o se canceló, "Volver a reservar" lleva ahí. También en el mail que pide la opinión.
+
+### Tarea 12. Clientes que hace rato no vienen
+
+Archivos: `src/app/panel/clientes/*`, `src/lib/clientes.ts`.
+
+1. En Clientes, la vista "Hace rato no vienen" (solo dueños): quienes no tienen turno por venir y ya pasaron su ritmo. El ritmo es el promedio de días entre sus visitas; se los muestra cuando pasó una vez y media ese tiempo (mínimo 10 días más). Con una sola visita, a los 45 días. Quien no viene hace más de un año no aparece.
+2. Cada uno con cada cuánto venía, hace cuánto no viene y un botón de WhatsApp con un mensaje escrito y el link para reservar.
+
+### Tarea 13. Cartel con código QR
+
+Archivos: `src/app/panel/cartel/*`, `src/app/panel/layout.tsx` y `navegacion.tsx` (solo ocultarlos al imprimir), `src/app/panel/ayuda/page.tsx`.
+
+1. `/panel/cartel`: una hoja A4 vertical lista para imprimir: logo o inicial, nombre del negocio, "Reservá tu turno desde el celular", el código QR grande, cómo se usa en dos pasos y el link escrito. Usa el color del negocio si eligió uno.
+2. Botón "Imprimir". Al imprimir sale solo la hoja, sin el menú ni los botones.
+3. El código se dibuja en el servidor como SVG (`qrcode`, que ya está), negro sobre blanco y con margen blanco alrededor.
+4. En Ayuda, dentro de "Compartí tu link de reservas", un tema "Cartel para el local" con el acceso.
+
+### Tarea 14. Planillas: descargar turnos y cargar clientes
+
+Archivos: `src/lib/planilla.ts`, `src/app/panel/turnos/exportar/route.ts`, `src/app/panel/clientes/exportar/route.ts`, `src/app/panel/estadisticas/page.tsx`; para cargar clientes, `db/migraciones/0027_importar_clientes.sql`, `scripts/test-db.mjs`, `src/app/panel/clientes/importar/*`, `src/app/panel/clientes/acciones.ts`.
+
+1. Descargar turnos (solo dueños, cada uno los que ve): `GET /panel/turnos/exportar?desde=AAAA-MM-DD&hasta=AAAA-MM-DD&profesional=<id>`, los dos días incluidos y hasta 400 días. Columnas: Fecha, Hora, Cliente, Celular, Email, Servicio, Profesional, Precio, Estado, Cómo se pidió, Notas. El mismo formato que la planilla de clientes (`;`, BOM, sin fórmulas).
+2. Se baja desde Estadísticas, con el período y el profesional que se están mirando.
+3. Cargar clientes: se pega lo copiado de una planilla o se sube un CSV. Reconoce las columnas por el encabezado (nombre, apellido, celular, mail, notas; también las de Google Contactos), muestra cómo quedan antes de guardar y después dice cuántos se cargaron, cuántos ya estaban y qué filas no sirvieron y por qué.
+4. Un cliente que ya existe (mismo celular) no se pisa. Hasta 2000 filas por vez. Solo dueños.
+
+### Queda para proponer (no se hace acá)
+
+Comisiones y caja diaria, paquetes y abonos, recursos compartidos (un lavacabezas, una camilla), tiempos de espera dentro de un servicio, volver a prender la seña, WhatsApp automático, conectar Mercado Pago sin pegar claves y cobrar la suscripción sola. Son decisiones de producto: van en el plan de mejoras, con su costo y su porqué.
 
 ## Verificación
 
@@ -119,11 +173,17 @@ Se detallan al terminar la tanda 1. Candidatas, en orden:
 
 ## Avance
 
-- [ ] Tarea 1
-- [ ] Tarea 2
-- [ ] Tarea 3
-- [ ] Tarea 4
-- [ ] Tarea 5
-- [ ] Tarea 6
-- [ ] Tarea 7
-- [ ] Tarea 8
+- [x] Tarea 1
+- [x] Tarea 2
+- [x] Tarea 3
+- [x] Tarea 4
+- [x] Tarea 5
+- [x] Tarea 6
+- [x] Tarea 7
+- [x] Tarea 8
+- [ ] Tarea 9
+- [ ] Tarea 10
+- [ ] Tarea 11
+- [ ] Tarea 12
+- [ ] Tarea 13
+- [ ] Tarea 14
