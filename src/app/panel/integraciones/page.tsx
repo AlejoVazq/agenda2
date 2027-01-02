@@ -196,14 +196,14 @@ export default async function PaginaIntegraciones({ searchParams }: PageProps<"/
           <Seccion
             icono={<IconoWhatsApp />}
             titulo="WhatsApp"
-            descripcion="Desde cada turno podés escribirle al cliente con un mensaje listo (confirmación, recordatorio o cambio). Además, si la plataforma lo tiene activado, los avisos se mandan solos."
+            descripcion={`Desde cada turno podés escribirle al cliente con un mensaje listo (confirmación, recordatorio o cambio).${disponibles.whatsapp ? " Además, los avisos se pueden mandar solos." : ""}`}
           >
             {disponibles.whatsapp ? (
               <FormularioWhatsApp activo={negocio.whatsapp_avisos} />
             ) : (
               <p className="text-sm text-zinc-600">
-                Los avisos automáticos por WhatsApp no están activados en este servidor (requieren una cuenta de WhatsApp
-                Business API). Los mensajes manuales desde cada turno funcionan igual.
+                Los avisos automáticos por WhatsApp todavía no están disponibles. Mientras tanto, los mandás vos desde cada
+                turno.
               </p>
             )}
           </Seccion>

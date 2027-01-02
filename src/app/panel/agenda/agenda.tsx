@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import FullCalendar, { type CalendarRef, type EventInput, type EventSourceFuncInfo } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
@@ -42,6 +42,13 @@ const COLOR_ESTADO: Record<EstadoTurno, "ambar" | "verde" | "rojo" | "gris"> = {
   completado: "gris",
   ausente: "rojo",
 };
+
+const MOVIL = "(max-width: 640px)";
+function suscribirMovil(avisar: () => void) {
+  const mq = window.matchMedia(MOVIL);
+  mq.addEventListener("change", avisar);
+  return () => mq.removeEventListener("change", avisar);
+}
 
 /** Con qué día y hora arranca un turno nuevo: la próxima media hora, o las 10 si ya es muy tarde o temprano. */
 function proximaMediaHora(tz: string, ahora = new Date()) {
@@ -88,7 +95,10 @@ export function Agenda(props: Props) {
   const yaMostroAhora = useRef(false);
   const [aviso, setAviso] = useState<{ tipo: "error" | "exito"; texto: string } | null>(null);
   const [pendiente, iniciar] = useTransition();
-  const [esMovil, setEsMovil] = useState(false);
+  // null mientras no se sabe (en el servidor y al hidratar): recién ahí se arma el calendario.
+  // Así arranca en la vista que toca, y sus fechas no se escriben en el servidor, donde
+  // Intl puede usar otros espacios que el navegador y React rearmaría la página.
+  const esMovil = useSyncExternalStore(suscribirMovil, () => window.matchMedia(MOVIL).matches, () => null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   const zonaDeslizable = useRef<HTMLDivElement>(null);
   // Mientras FullCalendar arrastra un turno o elige un horario, deslizar no cambia de día.
@@ -100,17 +110,13 @@ export function Agenda(props: Props) {
     ocupado: arrastrando,
   });
 
+  const vistaInicial = esMovil ? "timeGridDay" : "timeGridWeek";
+  const calendarioListo = esMovil !== null;
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 640px)");
-    const actualizar = () => setEsMovil(mq.matches);
-    actualizar();
-    mq.addEventListener("change", actualizar);
-    return () => mq.removeEventListener("change", actualizar);
-  }, []);
-
-  useEffect(() => {
-    calendario.current?.getApi().changeView(esMovil ? "timeGridDay" : "timeGridWeek");
-  }, [esMovil]);
+    // Solo si cambia el ancho (girar el celular, achicar la ventana).
+    const api = calendario.current?.getApi();
+    if (api && api.view.type !== vistaInicial) api.changeView(vistaInicial);
+  }, [vistaInicial]);
 
   useEffect(() => {
     if (!aviso) return;
@@ -145,9 +151,10 @@ export function Agenda(props: Props) {
   // Se registra acá y no con la prop `events`: con la prop, FullCalendar pide los
   // eventos al renderizar y la respuesta puede llegar antes de que se monte.
   useEffect(() => {
+    if (!calendarioListo) return;
     const fuente = calendario.current?.getApi().addEventSource(cargarEventos);
     return () => fuente?.remove();
-  }, [cargarEventos]);
+  }, [cargarEventos, calendarioListo]);
 
   function abrirNuevo(inicio: Date) {
     if (!puedeAgendar) return;
@@ -190,10 +197,9 @@ export function Agenda(props: Props) {
    * scroll propio, así que se desplaza la página hasta la línea de "ahora".
    */
   function mostrarAhora(linea: HTMLElement, intentos = 60) {
-    if (yaMostroAhora.current || !linea.isConnected || !window.matchMedia("(max-width: 640px)").matches) return;
-    // La línea se monta antes de que FullCalendar mida la grilla y la ubique, y la
-    // primera vista es la semana hasta que se sabe que es un celular.
-    if (!linea.style.top || calendario.current?.getApi().view.type !== "timeGridDay") {
+    if (yaMostroAhora.current || !linea.isConnected || !esMovil) return;
+    // La línea se monta antes de que FullCalendar mida la grilla y la ubique.
+    if (!linea.style.top) {
       if (intentos > 0) requestAnimationFrame(() => mostrarAhora(linea, intentos - 1));
       return;
     }
@@ -295,12 +301,13 @@ export function Agenda(props: Props) {
 
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 sm:p-4">
         <div ref={zonaDeslizable} className="touch-pan-y touch-pinch-zoom">
+        {calendarioListo ? (
         <FullCalendar
           ref={calendario}
           plugins={[formaTheme, dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
           locale={esLocale}
           timeZone={tz}
-          initialView="timeGridWeek"
+          initialView={vistaInicial}
           headerToolbar={{ start: "prev,next today", center: "title", end: "timeGridDay,timeGridWeek,listWeek" }}
           height="auto"
           allDaySlot={false}
@@ -364,6 +371,9 @@ export function Agenda(props: Props) {
             }
           }}
         />
+        ) : (
+          <div role="status" aria-label="Cargando la agenda" className="h-[70dvh] animate-pulse rounded-xl bg-zinc-100" />
+        )}
         </div>
       </div>
 

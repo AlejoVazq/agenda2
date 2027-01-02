@@ -29,7 +29,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-AR" className={`${jakarta.variable} ${bricolage.variable} h-full scroll-smooth antialiased`}>
+    <html lang="es-AR" data-scroll-behavior="smooth" className={`${jakarta.variable} ${bricolage.variable} h-full scroll-smooth antialiased`}>
       <body className="flex min-h-full flex-col font-sans">{children}</body>
     </html>
   );

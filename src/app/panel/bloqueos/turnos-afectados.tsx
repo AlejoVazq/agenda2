@@ -27,7 +27,7 @@ export function AvisoTurnosAfectados({
         {turnos.map((t) => (
           <li key={t.id}>
             <Link href={`/panel/turnos/${t.id}`} className="block py-1 underline">
-              <span className="inline-block first-letter:uppercase">{formatFechaCorta(t.inicio, zona)}</span>{" "}
+              <span className="inline-block underline first-letter:uppercase">{formatFechaCorta(t.inicio, zona)}</span>{" "}
               {formatHora(t.inicio, zona)} · {t.cliente} · {t.servicio}
             </Link>
           </li>
