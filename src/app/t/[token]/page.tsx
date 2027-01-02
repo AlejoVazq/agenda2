@@ -5,10 +5,11 @@ import { Aviso, BotonLink, Insignia, Logo } from "@/components/ui";
 import { BotonCopiar } from "@/components/copiar";
 import { env } from "@/lib/env";
 import { procesarPagoYAvisar } from "@/lib/eventos";
-import { formatFechaHora, formatFechaLarga, formatHora, formatPrecio } from "@/lib/fechas";
+import { fechaLocalISO, formatFechaHora, formatFechaLarga, formatHora, formatPrecio } from "@/lib/fechas";
 import { getTurnoPublico, linkWhatsApp } from "@/lib/publico";
 import { comoServidor, sql } from "@/lib/db";
 import { ESTADOS_TURNO } from "@/lib/tipos";
+import { CambiarTurno } from "./cambiar";
 import { CancelarTurno } from "./cancelar";
 import { PagarSena } from "./pagar";
 import { Opinar } from "./opinar";
@@ -62,6 +63,7 @@ export default async function PaginaTurno({ params, searchParams }: PageProps<"/
   const link = `${env.siteUrl}/t/${token}`;
   const sena = formatPrecio(turno.sena_monto);
   const recienPagado = Boolean(pagoId) && turno.pago_estado === "aprobado";
+  const loQuePuede = turno.puede_cambiar ? "cambiarlo o cancelarlo" : "cancelarlo";
 
   const googleCal = new URL("https://calendar.google.com/calendar/render");
   googleCal.searchParams.set("action", "TEMPLATE");
@@ -272,30 +274,47 @@ export default async function PaginaTurno({ params, searchParams }: PageProps<"/
           <div className="mt-6 space-y-4">
             <Aviso tipo="info">
               <p className="font-semibold">Guardá este link</p>
-              <p className="mt-0.5">Con él podés ver o cancelar tu turno cuando quieras, sin crear una cuenta.</p>
+              <p className="mt-0.5">Con él podés ver, cambiar o cancelar tu turno, sin crear una cuenta.</p>
               <div className="mt-2">
                 <BotonCopiar texto={link} />
               </div>
             </Aviso>
 
-            {turno.puede_cancelar ? (
-              <div>
-                <CancelarTurno token={token} />
-                <p className="mt-2 text-center text-xs text-zinc-500">
-                  {turno.por_arrepentimiento
-                    ? `Como recién reservaste, podés cancelarlo online hasta las ${formatHora(turno.cancelable_hasta, tz)} (15 minutos).`
-                    : turno.cancelacion_min_horas > 0
-                      ? `Podés cancelar online hasta el ${formatFechaHora(turno.cancelable_hasta, tz)}.`
-                      : "Podés cancelar online hasta el momento del turno."}
-                  {turno.pago_estado === "aprobado" ? " La devolución de la seña la coordinás con el negocio." : ""}
-                </p>
-              </div>
-            ) : (
-              <Aviso tipo="alerta">
-                Ya pasó el plazo para cancelar online ({turno.cancelacion_min_horas} h antes). Si no podés venir, avisale al
-                negocio.
-              </Aviso>
-            )}
+            <div className="space-y-2">
+              {/* Siempre en la página: después de un cambio muestra el resultado, aunque ya no se pueda otro. */}
+              <CambiarTurno
+                token={token}
+                puede={turno.puede_cambiar}
+                inicio={turno.inicio}
+                tz={tz}
+                hoy={fechaLocalISO(new Date(), tz)}
+                horizonte={Math.min(turno.anticipacion_max_dias + 1, 92)}
+                telefono={turno.negocio.telefono}
+                negocio={turno.negocio.nombre}
+                confirmaAMano={turno.confirma_a_mano}
+                cancelacionMinHoras={turno.cancelacion_min_horas}
+              />
+              {turno.puede_cancelar ? (
+                <>
+                  <CancelarTurno token={token} />
+                  <p className="text-center text-xs text-zinc-500">
+                    {turno.por_arrepentimiento
+                      ? `Como recién reservaste, podés ${loQuePuede} online hasta las ${formatHora(turno.cancelable_hasta, tz)} (15 minutos).`
+                      : turno.cancelacion_min_horas > 0
+                        ? `Podés ${loQuePuede} online hasta el ${formatFechaHora(turno.cancelable_hasta, tz)}.`
+                        : `Podés ${loQuePuede} online hasta el momento del turno.`}
+                    {turno.puede_cambiar || esperandoSena ? "" : ` Para cambiar el día o la hora, escribile a ${turno.negocio.nombre}.`}
+                    {turno.pago_estado === "aprobado" ? " Si lo cancelás, la devolución de la seña la coordinás con el negocio." : ""}
+                  </p>
+                </>
+              ) : (
+                <Aviso tipo="alerta">
+                  Ya pasó el plazo para cambiar o cancelar online
+                  {turno.cancelacion_min_horas > 0 ? ` (${turno.cancelacion_min_horas} h antes)` : ""}. Si no podés venir, avisale
+                  al negocio.
+                </Aviso>
+              )}
+            </div>
           </div>
         ) : null}
 

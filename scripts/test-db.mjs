@@ -163,6 +163,7 @@ await prueba("crear_reserva y las tareas del cron: solo el servidor", async () =
     "reclamar_recordatorios_whatsapp", "turnos_para_sincronizar", "marcar_sincronizado_google", "reemplazar_bloqueos_google",
     "dejar_resena", "reclamar_pedidos_resena", "dejar_resena_libre",
     "crear_pedido", "ver_pedido", "cancelar_pedido_cliente", "registrar_pago_pedido", "liberar_pedidos_vencidos",
+    "horarios_para_cambiar", "dias_para_cambiar", "cambiar_turno_cliente",
   ];
   const filas = await q(
     `select p.proname,
@@ -558,6 +559,172 @@ await prueba("token: fuera del plazo no se cancela, salvo en los 15 minutos de h
     assert.ok(new Date(v.cancelable_hasta).getTime() - Date.now() < 11 * 60_000, "hasta los 15 minutos");
     await q("select public.cancelar_turno_cliente($1)", [t.token_cancelacion]);
   });
+});
+
+// --- El cliente cambia su turno desde el link ----------------------------------------
+
+/** Un horario del lunes de las pruebas (o de tantos días después). */
+const horaDelLunes = async (hora, dias = 0) =>
+  (await uno("select (($1::date + $2::int + $3::time) at time zone 'America/Argentina/Buenos_Aires') as t", [lunes, dias, hora])).t;
+const cambiar = (token, inicio) => servicio("select * from public.cambiar_turno_cliente($1, $2)", [token, inicio]);
+const horariosParaCambiar = async (token, fecha = lunes) =>
+  (
+    await servicio(
+      `select to_char(inicio at time zone 'America/Argentina/Buenos_Aires', 'HH24:MI') as h
+       from public.horarios_para_cambiar($1, $2::date)`,
+      [token, fecha],
+    )
+  ).map((f) => f.h);
+const verTurno = async (token) => (await como("anon", () => uno("select public.ver_turno($1) as v", [token]))).v;
+const borrarPruebasDeCambio = async () => {
+  await q("delete from public.turnos where email_reserva like '%@cambio.test'");
+  await q("delete from public.clientes where email like '%@cambio.test'");
+};
+
+await prueba("cambiar turno: el cliente pasa el suyo a otro horario libre y nada más cambia", async () => {
+  const r = await reservar("select * from public.crear_reserva($1, $2, $3, $4, 'Mora', '1133330001', 'mora@cambio.test')", [
+    negA, servA, profAna, await horaDelLunes("10:00"),
+  ]);
+  const turno = () => uno("select * from public.turnos where id = $1", [r.turno_id]);
+
+  for (const u of ["anon", "ana"]) {
+    for (const consulta of [
+      "select * from public.cambiar_turno_cliente($1, now())",
+      "select * from public.horarios_para_cambiar($1, current_date)",
+      "select * from public.dias_para_cambiar($1, current_date, 7)",
+    ]) {
+      await como(u, () => falla(q(consulta, [r.token]), /permission denied/, `${u}: ${consulta}`));
+    }
+  }
+  const visto = await verTurno(r.token);
+  assert.equal(visto.puede_cambiar, true);
+  assert.equal(visto.confirma_a_mano, false);
+  assert.equal(visto.anticipacion_max_dias, (await uno("select anticipacion_max_dias as d from public.negocios where id = $1", [negA])).d);
+  assert.deepEqual([visto.servicio_id, visto.profesional_id], [servA, profAna]);
+
+  // El horario que ya tiene cuenta como libre (se puede correr un rato), pero no se ofrece.
+  const opciones = await horariosParaCambiar(r.token);
+  assert.equal(opciones.length, 25);
+  assert.ok(opciones.includes("09:45") && opciones.includes("10:15"));
+  assert.ok(!opciones.includes("10:00"));
+  const dias = await servicio("select d::text as d from public.dias_para_cambiar($1, $2::date, 8) as d", [r.token, lunes]);
+  const siguiente = (await uno("select ($1::date + 7)::text as d", [lunes])).d;
+  assert.deepEqual(dias.map((f) => f.d), [lunes, siguiente]);
+
+  await q("update public.turnos set recordatorio_enviado_at = now(), aviso_wa_at = now() where id = $1", [r.turno_id]);
+  const antes = await turno();
+  const [cambio] = await cambiar(r.token, await horaDelLunes("10:15"));
+  assert.equal(cambio.turno_id, r.turno_id);
+  assert.equal(+cambio.antes, +antes.inicio);
+  assert.equal(cambio.pendiente, false);
+  const despues = await turno();
+  assert.equal(+despues.inicio, +(await horaDelLunes("10:15")));
+  assert.equal(+despues.fin, +(await horaDelLunes("11:15")));
+  assert.deepEqual(
+    [despues.estado, despues.precio, despues.profesional_id, despues.token_cancelacion, despues.cliente_id],
+    ["confirmado", antes.precio, profAna, r.token, antes.cliente_id],
+  );
+  assert.deepEqual([despues.recordatorio_enviado_at, despues.aviso_wa_at], [null, null], "se vuelve a recordar");
+
+  // Ocupado por otra persona, fuera de agenda, el mismo que ya tiene, o un link que no existe.
+  await reservar("select * from public.crear_reserva($1, $2, $3, $4, 'Nina', '1133330002', 'nina@cambio.test')", [
+    negA, servA, profAna, await horaDelLunes("12:00"),
+  ]);
+  for (const h of ["11:30", "12:00", "20:00", "10:15"]) {
+    await falla(cambiar(r.token, await horaDelLunes(h)), /HORARIO_NO_DISPONIBLE/, h);
+  }
+  await falla(cambiar(r.token, new Date(Date.now() - 3_600_000)), /HORARIO_NO_DISPONIBLE/, "pasado");
+  await falla(cambiar(r.token, null), /HORARIO_NO_DISPONIBLE/, "sin horario");
+  await falla(cambiar("0".repeat(64), await horaDelLunes("09:00")), /TURNO_NO_ENCONTRADO/, "otro token");
+  await falla(cambiar("x", await horaDelLunes("09:00")), /TURNO_NO_ENCONTRADO/, "token mal escrito");
+  assert.deepEqual(await horariosParaCambiar("0".repeat(64)), []);
+
+  // Dura lo que duraba ese turno, aunque el servicio dure otra cosa: entra antes del de las 12.
+  await q("update public.turnos set fin = inicio + interval '30 minutes' where id = $1", [r.turno_id]);
+  assert.ok((await horariosParaCambiar(r.token)).includes("11:30"));
+  await cambiar(r.token, await horaDelLunes("11:30"));
+  assert.equal(+(await turno()).fin, +(await horaDelLunes("12:00")));
+  await borrarPruebasDeCambio();
+});
+
+await prueba("cambiar turno: no se puede fuera de plazo, cancelado, sin pagar la seña ni si no se reserva online", async () => {
+  const r = await reservar("select * from public.crear_reserva($1, $2, $3, $4, 'Mora', '1133330001', 'mora@cambio.test')", [
+    negA, servA, profAna, await horaDelLunes("10:00"),
+  ]);
+  const nuevo = await horaDelLunes("11:00");
+  /** Con ese cambio hecho no se puede, y la página, los horarios y la función dicen lo mismo. */
+  const noSePuede = async (motivo, hacer, deshacer) => {
+    await q(...hacer);
+    try {
+      assert.equal((await verTurno(r.token)).puede_cambiar, false, motivo);
+      assert.deepEqual(await horariosParaCambiar(r.token), [], motivo);
+      await falla(cambiar(r.token, nuevo), new RegExp(motivo), motivo);
+    } finally {
+      await q(...deshacer);
+    }
+    assert.equal((await verTurno(r.token)).puede_cambiar, true, `vuelve a poder: ${motivo}`);
+  };
+  const turno = [r.turno_id];
+  await noSePuede(
+    "NO_CAMBIABLE",
+    ["update public.turnos set estado = 'cancelado' where id = $1", turno],
+    ["update public.turnos set estado = 'confirmado' where id = $1", turno],
+  );
+  await noSePuede(
+    "NO_CAMBIABLE",
+    ["update public.turnos set pago_estado = 'pendiente', pago_vence_at = now() + interval '1 hour' where id = $1", turno],
+    ["update public.turnos set pago_estado = null, pago_vence_at = null where id = $1", turno],
+  );
+  await noSePuede(
+    "NO_CAMBIABLE",
+    ["update public.servicios set por_whatsapp = true, contacto_whatsapp = '2478451234' where id = $1", [servA]],
+    ["update public.servicios set por_whatsapp = false, contacto_whatsapp = null where id = $1", [servA]],
+  );
+  await noSePuede(
+    "NO_CAMBIABLE",
+    ["update public.profesionales set activo = false where id = $1", [profAna]],
+    ["update public.profesionales set activo = true where id = $1", [profAna]],
+  );
+  await noSePuede(
+    "NEGOCIO_NO_DISPONIBLE",
+    ["update public.negocios set suspendido_at = now() where id = $1", [negA]],
+    ["update public.negocios set suspendido_at = null where id = $1", [negA]],
+  );
+  // En gracia (panel en solo lectura, la página sigue tomando reservas) sí puede.
+  const pruebaHasta = (await uno("select prueba_hasta as h from public.negocios where id = $1", [negA])).h;
+  await q("update public.negocios set prueba_hasta = now() - interval '1 day' where id = $1", [negA]);
+  assert.equal(
+    (await uno("select plataforma.estado_suscripcion(prueba_hasta, pagado_hasta, suspendido_at) as e from public.negocios where id = $1", [negA])).e,
+    "gracia",
+  );
+  await cambiar(r.token, nuevo);
+  await cambiar(r.token, await horaDelLunes("10:00"));
+  await q("update public.negocios set prueba_hasta = $2 where id = $1", [negA, pruebaHasta]);
+
+  // Fuera de plazo (falta 1 hora): la misma regla que para cancelar, con los 15 minutos para arrepentirse.
+  const enUnaHora = ["update public.turnos set inicio = now() + interval '1 hour', fin = now() + interval '2 hours' where id = $1", turno];
+  const comoEstaba = [
+    "update public.turnos set inicio = $2, fin = $2::timestamptz + interval '1 hour' where id = $1",
+    [r.turno_id, await horaDelLunes("10:00")],
+  ];
+  await q("update public.turnos set created_at = now() - interval '20 minutes' where id = $1", turno);
+  await noSePuede("FUERA_DE_PLAZO", enUnaHora, comoEstaba);
+  await q("update public.turnos set created_at = now() - interval '5 minutes' where id = $1", turno);
+  await q(...enUnaHora);
+  assert.equal((await verTurno(r.token)).puede_cambiar, true, "recién reservado");
+  await q(...comoEstaba);
+
+  // Si el negocio confirma a mano, el horario nuevo también lo tiene que confirmar.
+  await q("update public.negocios set confirmacion_automatica = false where id = $1", [negA]);
+  try {
+    assert.equal((await verTurno(r.token)).confirma_a_mano, true);
+    const [cambio] = await cambiar(r.token, nuevo);
+    assert.equal(cambio.pendiente, true);
+    assert.equal((await uno("select estado from public.turnos where id = $1", turno)).estado, "pendiente");
+  } finally {
+    await q("update public.negocios set confirmacion_automatica = true where id = $1", [negA]);
+  }
+  await borrarPruebasDeCambio();
 });
 
 // --- Dueño y empleado ----------------------------------------------------------------
@@ -2112,6 +2279,44 @@ await prueba("pedidos: tienda apagada o negocio que no toma reservas no recibe p
   // Un token de un turno cancelado tampoco se asocia.
   const sinTurno = await pedir(uno1, "Tomás", "tomas@test.com", "efectivo", turno.token);
   assert.equal((await pedidoDe(sinTurno.pedido_id)).turno_id, null);
+});
+
+await prueba("pedidos: si el turno cambia de día, el pedido en efectivo se guarda hasta el final del día nuevo", async () => {
+  const prod = await como("ana", () => uno("insert into public.productos (negocio_id, nombre, precio, stock) values ($1, 'Peine', 1000, 10) returning id", [negA]));
+  const libreDe = async (semanas) => {
+    const fecha = (await uno("select ($1::date + $2::int * 7)::text as d", [lunes, semanas])).d;
+    return (await como("anon", () => q("select * from public.horarios_libres($1, $2, $3::date, $4)", [negA, servA, fecha, profAna])))[0].inicio;
+  };
+  const finDelDia = async (inicio) =>
+    +(await uno(
+      `select (($1::timestamptz at time zone 'America/Argentina/Buenos_Aires')::date + 1)::timestamp at time zone 'America/Argentina/Buenos_Aires' as f`,
+      [inicio],
+    )).f;
+  const turno = await reservar("select * from public.crear_reserva($1, $2, $3, $4, 'Uma', '1166660009', 'uma@cambio.test')", [
+    negA, servA, profAna, await libreDe(2),
+  ]);
+  const pedido = await pedir([{ producto_id: prod.id, cantidad: 1 }], "Uma", "uma@cambio.test", "efectivo", turno.token);
+  const vence = async () => +(await pedidoDe(pedido.pedido_id)).vence_at;
+  assert.equal(await vence(), await finDelDia(await libreDe(2)));
+
+  // Para más adelante (lo cambia el cliente) y para antes (lo mueve el negocio): nunca se acorta.
+  const masAdelante = await libreDe(3);
+  await cambiar(turno.token, masAdelante);
+  assert.equal(await vence(), await finDelDia(masAdelante));
+  const antes = await libreDe(1);
+  await como("ana", () =>
+    q("update public.turnos set inicio = $2, fin = $2::timestamptz + (fin - inicio) where id = $1", [turno.turno_id, antes]),
+  );
+  assert.equal(await vence(), await finDelDia(masAdelante));
+
+  // Uno que ya venció no revive.
+  await q("update public.pedidos set vence_at = now() - interval '1 hour' where id = $1", [pedido.pedido_id]);
+  await cambiar(turno.token, await libreDe(2));
+  assert.ok((await vence()) < Date.now());
+
+  await q("delete from public.pedidos where id = $1", [pedido.pedido_id]);
+  await q("delete from public.productos where id = $1", [prod.id]);
+  await borrarPruebasDeCambio();
 });
 
 await prueba("cuentas: borrar un usuario borra su perfil, sus sesiones y sus accesos", async () => {

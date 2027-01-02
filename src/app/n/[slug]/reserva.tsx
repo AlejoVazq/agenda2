@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
-import { Aviso, Boton, Campo, Input, cx } from "@/components/ui";
-import { formatDuracion, formatFechaISO, formatFechaLarga, formatHora, formatPrecio, sumarDias } from "@/lib/fechas";
+import { DiaYHora, comportamientoScroll, useDiaYHora } from "@/components/horarios";
+import { Aviso, Campo, Input, cx } from "@/components/ui";
+import { formatDuracion, formatFechaLarga, formatHora, formatPrecio } from "@/lib/fechas";
 import type { NegocioPublico, ServicioPublico } from "@/lib/publico";
 import { Estrellas } from "@/components/estrellas";
-import { IconoWhatsApp } from "@/components/icono-whatsapp";
 import { CARACTERISTICA, DIGITOS_NUMERO } from "@/lib/telefono-local";
-import type { EstadoAccion } from "@/lib/tipos";
-import { linkWhatsApp } from "@/lib/whatsapp";
-import { consultarDias, consultarHorarios, reservar, type Horario } from "./acciones";
+import type { EstadoAccion, HorarioLibre } from "@/lib/tipos";
+import { consultarDias, consultarHorarios, reservar } from "./acciones";
 import { Emergencias, PorWhatsapp } from "./emergencias";
 
 type Paso = "profesional" | "servicio" | "horario" | "datos";
@@ -41,13 +40,7 @@ export function Reserva({
   const [servicio, setServicio] = useState<ServicioPublico | null>(null);
   // null = todavía no eligió; CUALQUIERA = le da lo mismo.
   const [profesionalId, setProfesionalId] = useState<string | null>(conPasoProfesional ? null : (profesionales[0]?.id ?? CUALQUIERA));
-  // null = cargando.
-  const [dias, setDias] = useState<string[] | "error" | null>(null);
-  const [fecha, setFecha] = useState<string | null>(null);
-  const [horarios, setHorarios] = useState<Horario[] | "error" | null>(null);
-  const [horario, setHorario] = useState<Horario | null>(null);
-  const [reintentoDias, setReintentoDias] = useState(0);
-  const [reintentoHorarios, setReintentoHorarios] = useState(0);
+  const [horario, setHorario] = useState<HorarioLibre | null>(null);
   // Lo escrito se guarda acá para que siga estando al ir y volver entre pasos.
   const [datos, setDatos] = useState({ nombre: "", telefono: "", email: "" });
   // El paso va en la dirección (?paso=…) para que el botón atrás del celular vuelva al
@@ -68,24 +61,8 @@ export function Reserva({
     if (reemplazar) window.history.replaceState(null, "", url);
     else window.history.pushState(null, "", url);
   }
-  const [cargandoDias, iniciarDias] = useTransition();
-  const [cargandoHorarios, iniciarHorarios] = useTransition();
   const [avisoHorario, setAvisoHorario] = useState<string | null>(null);
   const [inicioIntentado, setInicioIntentado] = useState<string | null>(null);
-  const { estado, accion } = useFormulario(async (prev: EstadoAccion, formData: FormData) => {
-    // Antes de esperar: si la acción no llega, el error de conexión lo arma useFormulario.
-    setInicioIntentado(String(formData.get("inicio")));
-    const resultado = await reservar(prev, formData);
-    // Si otro cliente tomó el horario un instante antes, volver a elegir.
-    if (resultado.error?.includes("horario")) {
-      setAvisoHorario(resultado.error);
-      setHorario(null);
-      setHorarios(null);
-      setPaso("horario", true);
-    }
-    return resultado;
-  });
-
   const nombresProf = useMemo(() => new Map(negocio.profesionales.map((p) => [p.id, p.nombre])), [negocio]);
   const profesionalesDelServicio = (servicio?.profesional_ids ?? []).filter((id) => nombresProf.has(id));
   // Con "cualquiera", si el servicio lo hace una sola persona, es esa.
@@ -102,49 +79,41 @@ export function Reserva({
       : negocio.servicios;
   const horizonte = Math.min(negocio.anticipacion_max_dias + 1, 92);
 
-  // Cargar días con disponibilidad al elegir servicio/profesional.
-  useEffect(() => {
-    if (paso !== "horario" || !servicio) return;
-    let vigente = true; // descarta respuestas de selecciones anteriores
-    iniciarDias(async () => {
-      const respuesta = await consultarDias({
+  // Qué se consulta al elegir día y hora (null = falta elegir el servicio).
+  const consulta = useMemo(
+    () =>
+      servicio && {
         negocio_id: negocio.id,
         servicio_id: servicio.id,
         profesional_id: profesionalEfectivo === CUALQUIERA ? null : profesionalEfectivo,
-        desde: hoy,
-        dias: horizonte,
-      }).catch(() => ({ ok: false as const }));
-      if (!vigente) return;
-      if (!respuesta.ok) {
-        setDias("error");
-        return;
-      }
-      const disponibles = respuesta.dias;
-      setDias(disponibles);
-      setFecha((actual) => (actual && disponibles.includes(actual) ? actual : (disponibles[0] ?? null)));
-    });
-    return () => {
-      vigente = false;
-    };
-  }, [paso, servicio, profesionalEfectivo, negocio.id, hoy, horizonte, reintentoDias]);
+      },
+    [servicio, profesionalEfectivo, negocio.id],
+  );
+  const selector = useDiaYHora({
+    activo: paso === "horario" && consulta !== null,
+    pedirDias: useCallback(
+      async () => (consulta ? consultarDias({ ...consulta, desde: hoy, dias: horizonte }) : { ok: false as const }),
+      [consulta, hoy, horizonte],
+    ),
+    pedirHorarios: useCallback(
+      async (fecha: string) => (consulta ? consultarHorarios({ ...consulta, fecha }) : { ok: false as const }),
+      [consulta],
+    ),
+  });
 
-  // Cargar horarios del día elegido.
-  useEffect(() => {
-    if (paso !== "horario" || !servicio || !fecha) return;
-    let vigente = true;
-    iniciarHorarios(async () => {
-      const respuesta = await consultarHorarios({
-        negocio_id: negocio.id,
-        servicio_id: servicio.id,
-        profesional_id: profesionalEfectivo === CUALQUIERA ? null : profesionalEfectivo,
-        fecha,
-      }).catch(() => ({ ok: false as const }));
-      if (vigente) setHorarios(respuesta.ok ? respuesta.horarios : "error");
-    });
-    return () => {
-      vigente = false;
-    };
-  }, [paso, servicio, profesionalEfectivo, fecha, negocio.id, reintentoHorarios]);
+  const { estado, accion } = useFormulario(async (prev: EstadoAccion, formData: FormData) => {
+    // Antes de esperar: si la acción no llega, el error de conexión lo arma useFormulario.
+    setInicioIntentado(String(formData.get("inicio")));
+    const resultado = await reservar(prev, formData);
+    // Si otro cliente tomó el horario un instante antes, volver a elegir.
+    if (resultado.error?.includes("horario")) {
+      setAvisoHorario(resultado.error);
+      setHorario(null);
+      selector.olvidar();
+      setPaso("horario", true);
+    }
+    return resultado;
+  });
 
   // Al cambiar de paso (también con el botón atrás) se muestra el comienzo de la reserva.
   const tarjeta = useRef<HTMLDivElement>(null);
@@ -155,17 +124,6 @@ export function Reserva({
     tarjeta.current?.scrollIntoView({ block: "start", behavior: comportamientoScroll() });
   }, [paso]);
 
-  // Centra el día elegido moviendo solo la tira: scrollIntoView también movería la página.
-  const tira = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const contenedor = tira.current;
-    const dia = contenedor?.querySelector('[aria-pressed="true"]');
-    if (!contenedor || !dia) return;
-    const c = contenedor.getBoundingClientRect();
-    const d = dia.getBoundingClientRect();
-    contenedor.scrollBy({ left: d.left - c.left - (c.width - d.width) / 2, behavior: comportamientoScroll() });
-  }, [paso, fecha]);
-
   function elegirProfesional(id: string) {
     if (id === profesionalId) {
       setPaso("servicio");
@@ -175,8 +133,7 @@ export function Reserva({
     // Si el servicio elegido antes no lo hace esta persona, se vuelve a elegir.
     if (servicio && id !== CUALQUIERA && !servicio.profesional_ids?.includes(id)) setServicio(null);
     setHorario(null);
-    setDias(null);
-    setHorarios(null);
+    selector.olvidar();
     setPaso("servicio");
   }
 
@@ -187,20 +144,15 @@ export function Reserva({
     }
     setServicio(s);
     setHorario(null);
-    setDias(null);
-    setHorarios(null);
+    selector.olvidar();
     setPaso("horario");
   }
 
-  function elegirHorario(h: Horario) {
+  function elegirHorario(h: HorarioLibre) {
     setAvisoHorario(null);
     setHorario(h);
     setPaso("datos");
   }
-
-  const todosLosDias = useMemo(() => Array.from({ length: horizonte }, (_, i) => sumarDias(hoy, i)), [hoy, horizonte]);
-
-  const diasLibres = Array.isArray(dias) ? dias : null;
 
   return (
     <div ref={tarjeta} className="scroll-mt-8">
@@ -343,92 +295,25 @@ export function Reserva({
               {avisoHorario}
             </Aviso>
           ) : null}
-          <div ref={tira} className="-mx-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
-            <ul className="flex gap-2">
-              {todosLosDias.map((d) => {
-                const disponible = diasLibres?.includes(d) ?? false;
-                const activo = d === fecha;
-                return (
-                  <li key={d}>
-                    <button
-                      disabled={!disponible}
-                      aria-pressed={activo}
-                      aria-label={formatFechaISO(d, { weekday: "long", day: "numeric", month: "long" })}
-                      onClick={() => {
-                        if (d === fecha) return;
-                        setFecha(d);
-                        setHorarios(null);
-                      }}
-                      className={cx(
-                        "flex w-16 flex-col items-center rounded-2xl border py-2.5 transition enabled:active:scale-95",
-                        activo
-                          ? "border-marca-700 bg-marca-700 text-white shadow-[0_8px_18px_-8px_rgb(31_77_58/0.8)]"
-                          : disponible
-                            ? "border-zinc-200 bg-white hover:border-marca-300 hover:bg-marca-50/50"
-                            : "border-transparent bg-zinc-100/70 text-zinc-300",
-                        dias === null && "animate-pulse",
-                      )}
-                    >
-                      <span className="text-[11px] font-semibold uppercase">
-                        {formatFechaISO(d, { weekday: "short" }).replace(".", "")}
-                      </span>
-                      <span className="font-display text-xl font-bold leading-tight">{formatFechaISO(d, { day: "numeric" })}</span>
-                      <span className="text-[11px]">{formatFechaISO(d, { month: "short" }).replace(".", "")}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          <div className="mt-4">
-            {cargandoDias || dias === null ? (
-              <Cargando />
-            ) : dias === "error" ? (
-              <SinHorarios
-                telefono={negocio.telefono}
-                onReintentar={() => {
-                  setDias(null);
-                  setHorarios(null);
-                  setReintentoDias((n) => n + 1);
-                }}
-              >
-                No pudimos cargar los horarios.
-              </SinHorarios>
-            ) : dias.length === 0 ? (
-              <SinHorarios telefono={negocio.telefono}>
+          <DiaYHora
+            selector={selector}
+            hoy={hoy}
+            horizonte={horizonte}
+            tz={tz}
+            telefono={negocio.telefono}
+            elegido={horario?.inicio}
+            onElegir={elegirHorario}
+            sinDias={
+              <>
                 No hay horarios disponibles en los próximos días.
                 {profesionalEfectivo !== CUALQUIERA && conPasoProfesional
                   ? " Probá con otro profesional."
                   : negocio.telefono
                     ? ""
                     : " Comunicate con el negocio."}
-              </SinHorarios>
-            ) : fecha ? (
-              <>
-                <p className="mb-3 text-sm font-semibold text-zinc-700 first-letter:uppercase">
-                  {formatFechaISO(fecha, { weekday: "long", day: "numeric", month: "long" })}
-                </p>
-                {cargandoHorarios || horarios === null ? (
-                  <Cargando />
-                ) : horarios === "error" ? (
-                  <SinHorarios
-                    telefono={negocio.telefono}
-                    onReintentar={() => {
-                      setHorarios(null);
-                      setReintentoHorarios((n) => n + 1);
-                    }}
-                  >
-                    No pudimos cargar los horarios.
-                  </SinHorarios>
-                ) : horarios.length === 0 ? (
-                  <SinHorarios telefono={negocio.telefono}>Ya no quedan horarios este día. Elegí otro.</SinHorarios>
-                ) : (
-                  <GrillaHorarios horarios={horarios} tz={tz} elegido={horario?.inicio} onElegir={elegirHorario} />
-                )}
               </>
-            ) : null}
-          </div>
+            }
+          />
         </section>
       ) : null}
 
@@ -507,8 +392,8 @@ export function Reserva({
             </BotonEnviar>
             <p className="text-center text-xs text-zinc-500">
               {negocio.cancelacion_min_horas > 0
-                ? `Podés cancelar online hasta ${negocio.cancelacion_min_horas} ${negocio.cancelacion_min_horas === 1 ? "hora" : "horas"} antes (o en los 15 minutos después de reservar).`
-                : "Podés cancelar online hasta el momento del turno."}{" "}
+                ? `Podés cambiarlo o cancelarlo online hasta ${negocio.cancelacion_min_horas} ${negocio.cancelacion_min_horas === 1 ? "hora" : "horas"} antes (o en los 15 minutos después de reservar).`
+                : "Podés cambiarlo o cancelarlo online hasta el momento del turno."}{" "}
               Usamos tus datos para gestionar tu turno y sus avisos.{" "}
               <Link href="/privacidad" target="_blank" className="underline">
                 Ver privacidad
@@ -575,7 +460,7 @@ function Resumen({
   servicio: ServicioPublico;
   valores: ReturnType<typeof valoresDe>;
   profesional: string;
-  horario: Horario | null;
+  horario: HorarioLibre | null;
   tz: string;
   onCambiar: () => void;
 }) {
@@ -602,110 +487,6 @@ function Resumen({
       <button onClick={onCambiar} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-marca-700 hover:bg-white">
         Cambiar
       </button>
-    </div>
-  );
-}
-
-function GrillaHorarios({
-  horarios,
-  tz,
-  elegido,
-  onElegir,
-}: {
-  horarios: Horario[];
-  tz: string;
-  elegido?: string;
-  onElegir: (h: Horario) => void;
-}) {
-  const grupos: { titulo: string; lista: Horario[] }[] = [
-    { titulo: "Mañana", lista: [] },
-    { titulo: "Tarde", lista: [] },
-    { titulo: "Noche", lista: [] },
-  ];
-  for (const h of horarios) {
-    const hora = Number(formatHora(h.inicio, tz).slice(0, 2));
-    grupos[hora < 12 ? 0 : hora < 19 ? 1 : 2].lista.push(h);
-  }
-  // Entran escalonados (18 ms cada uno, hasta 280 ms): se lee el orden sin hacer esperar.
-  const orden = new Map(horarios.map((h, i) => [h.inicio, i]));
-  return (
-    <div className="space-y-4">
-      {grupos
-        .filter((g) => g.lista.length)
-        .map((g) => (
-          <div key={g.titulo}>
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-500">{g.titulo}</p>
-            <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-              {g.lista.map((h) => (
-                <li
-                  key={h.inicio}
-                  className="animate-chip"
-                  style={{ animationDelay: `${Math.min((orden.get(h.inicio) ?? 0) * 18, 280)}ms` }}
-                >
-                  <button
-                    onClick={() => onElegir(h)}
-                    aria-pressed={h.inicio === elegido}
-                    className={cx(
-                      "w-full rounded-xl border py-3 text-sm font-semibold tabular-nums transition hover:border-marca-700 hover:bg-marca-700 hover:text-white active:scale-95",
-                      h.inicio === elegido ? "border-marca-700 bg-marca-700 text-white" : "border-zinc-200 bg-white",
-                    )}
-                  >
-                    {formatHora(h.inicio, tz)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-    </div>
-  );
-}
-
-function SinHorarios({
-  children,
-  telefono,
-  onReintentar,
-}: {
-  children: React.ReactNode;
-  telefono: string | null;
-  onReintentar?: () => void;
-}) {
-  return (
-    <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-center text-sm text-zinc-600">
-      <p role={onReintentar ? "alert" : undefined}>{children}</p>
-      {onReintentar || telefono ? (
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-          {onReintentar ? (
-            <Boton type="button" variante="secundario" onClick={onReintentar}>
-              Reintentar
-            </Boton>
-          ) : null}
-          {telefono ? (
-            <a
-              href={linkWhatsApp(telefono)}
-              target="_blank"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-semibold text-marca-700 hover:bg-marca-50"
-            >
-              <IconoWhatsApp className="size-4" />
-              Escribile por WhatsApp
-            </a>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function comportamientoScroll(): ScrollBehavior {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-}
-
-function Cargando() {
-  return (
-    <div className="grid grid-cols-4 gap-2 sm:grid-cols-6" aria-label="Cargando">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <span key={i} className="h-11 animate-pulse rounded-xl bg-zinc-100" />
-      ))}
     </div>
   );
 }

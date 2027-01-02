@@ -10,15 +10,10 @@ import { crearPagoSena } from "@/lib/mercadopago";
 import { comoAnonimo, comoServidor, sql } from "@/lib/db";
 import { mensajeDeError } from "@/lib/errores";
 import { datosDeForm, erroresDeCampo, esquemaConsultaHorarios, esquemaReserva, esquemaResenaLibre } from "@/lib/validaciones";
-import type { EstadoAccion } from "@/lib/tipos";
+import type { EstadoAccion, HorarioLibre, RespuestaDias, RespuestaHorarios } from "@/lib/tipos";
 
 // Acciones públicas: cualquiera puede llamarlas, así que todo se valida acá
 // y además dentro de las funciones SQL (que no confían en la aplicación).
-
-export type Horario = { inicio: string; fin: string };
-// "ok: false" es que no se pudo consultar, que no es lo mismo que no haber lugar.
-export type RespuestaDias = { ok: true; dias: string[] } | { ok: false };
-export type RespuestaHorarios = { ok: true; horarios: Horario[] } | { ok: false };
 
 export async function consultarDias(entrada: {
   negocio_id: string;
@@ -68,7 +63,7 @@ export async function consultarHorarios(entrada: {
 
   // Con "cualquier profesional" puede haber varios en el mismo horario: se ofrece una vez.
   const vistos = new Set<string>();
-  const horarios: Horario[] = [];
+  const horarios: HorarioLibre[] = [];
   for (const h of libres) {
     const clave = new Date(h.inicio).toISOString();
     if (vistos.has(clave)) continue;

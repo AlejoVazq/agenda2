@@ -56,7 +56,9 @@ export type TurnoPublico = {
   fin: string;
   precio: number | null;
   servicio: string;
+  servicio_id: string;
   profesional: string;
+  profesional_id: string;
   cliente: string;
   negocio: { nombre: string; slug: string; telefono: string | null; direccion: string | null; zona_horaria: string };
   cancelacion_min_horas: number;
@@ -68,6 +70,11 @@ export type TurnoPublico = {
   pago_estado: "pendiente" | "aprobado" | "vencido" | "reembolsar" | "devuelta" | null;
   pago_vence_at: string | null;
   puede_cancelar: boolean;
+  /** Puede pasarlo a otro día u hora por su cuenta (public.por_que_no_cambia). */
+  puede_cambiar: boolean;
+  anticipacion_max_dias: number;
+  /** El negocio confirma cada reserva a mano. */
+  confirma_a_mano: boolean;
 };
 
 /** Datos públicos del negocio (el rol anónimo no lee tablas: solo esta función). */

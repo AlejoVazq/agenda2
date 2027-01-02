@@ -68,7 +68,7 @@ const PREGUNTAS = [
   },
   {
     p: "¿Qué pasa si un cliente no puede venir?",
-    r: "Cada reserva tiene su propio link para ver o cancelar el turno. Vos decidís hasta cuántas horas antes se puede cancelar online, y el horario vuelve a quedar libre para otro.",
+    r: "Cada reserva tiene su propio link para cambiar el turno de día u hora, o cancelarlo. Vos decidís hasta cuántas horas antes se puede, y el horario que deja vuelve a quedar libre para otro.",
   },
   {
     p: "¿Cómo ayuda con los que no vienen?",

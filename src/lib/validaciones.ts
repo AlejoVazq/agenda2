@@ -340,6 +340,14 @@ export const esquemaCliente = z.object({
 
 export const token = z.string().regex(/^[0-9a-f]{64}$/);
 
+/** El cliente cambia el día o la hora de su turno, desde su link. */
+export const esquemaHorariosCambio = z.object({
+  token,
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dias: z.number().int().min(1).max(92),
+});
+export const esquemaCambioTurno = z.object({ token, inicio: z.iso.datetime({ offset: true }) });
+
 export const esquemaResena = z.object({
   token,
   estrellas: entero(1, 5, "La puntuación"),

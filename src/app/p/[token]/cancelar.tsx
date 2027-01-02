@@ -16,10 +16,10 @@ export function CancelarPedido({ token }: { token: string }) {
       <MensajeAccion estado={estado} />
       {confirmar ? (
         <form action={accion} className="flex flex-col gap-2 sm:flex-row">
-          <BotonEnviar variante="peligro" className="flex-1" pendiente="Cancelando…">
+          <BotonEnviar variante="peligro" className="sm:flex-1" pendiente="Cancelando…">
             Sí, cancelar mi pedido
           </BotonEnviar>
-          <Boton type="button" variante="secundario" className="flex-1" onClick={() => setConfirmar(false)}>
+          <Boton type="button" variante="secundario" className="sm:flex-1" onClick={() => setConfirmar(false)}>
             No, mantenerlo
           </Boton>
         </form>

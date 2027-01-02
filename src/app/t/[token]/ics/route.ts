@@ -30,7 +30,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/t/[token
     `DTSTART:${fechaIcs(turno.inicio)}`,
     `DTEND:${fechaIcs(turno.fin)}`,
     `SUMMARY:${texto(`${turno.servicio} - ${turno.negocio.nombre}`)}`,
-    `DESCRIPTION:${texto(`Con ${turno.profesional}. Ver o cancelar: ${env.siteUrl}/t/${token}`)}`,
+    `DESCRIPTION:${texto(`Con ${turno.profesional}. Ver, cambiar o cancelar: ${env.siteUrl}/t/${token}`)}`,
     ...(turno.negocio.direccion ? [`LOCATION:${texto(turno.negocio.direccion)}`] : []),
     "BEGIN:VALARM",
     "TRIGGER:-PT2H",

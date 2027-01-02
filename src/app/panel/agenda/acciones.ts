@@ -163,7 +163,7 @@ async function whatsappDelTurno(tx: Tx, turnoIds: string[], nombre: string, tele
   const tz = negocio.zona_horaria;
   return linkWhatsApp(
     telefono,
-    `Hola ${nombre.split(" ")[0]}! Te agendé un turno de ${t.servicio} el ${formatFechaLarga(t.inicio, tz)} a las ${formatHora(t.inicio, tz)} h en ${negocio.nombre}. Podés verlo o cancelarlo acá: ${env.siteUrl}/t/${t.token}`,
+    `Hola ${nombre.split(" ")[0]}! Te agendé un turno de ${t.servicio} el ${formatFechaLarga(t.inicio, tz)} a las ${formatHora(t.inicio, tz)} h en ${negocio.nombre}. Podés verlo, cambiarlo o cancelarlo acá: ${env.siteUrl}/t/${t.token}`,
   );
 }
 

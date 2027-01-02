@@ -79,7 +79,7 @@ export default async function PaginaTurno({ params }: PageProps<"/panel/turnos/[
               }
             : {
                 titulo: "Confirmar turno",
-                texto: `Hola ${nombre}! Te confirmo tu turno de ${t.servicio?.nombre} el ${cuando} en ${negocio.nombre}. Podés verlo o cancelarlo acá: ${linkCliente}`,
+                texto: `Hola ${nombre}! Te confirmo tu turno de ${t.servicio?.nombre} el ${cuando} en ${negocio.nombre}. Podés verlo, cambiarlo o cancelarlo acá: ${linkCliente}`,
               },
           {
             titulo: "Recordatorio",

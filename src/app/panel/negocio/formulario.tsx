@@ -67,10 +67,10 @@ export function FormularioNegocio({ negocio, siteUrl }: { negocio: Negocio; site
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <Campo
-            etiqueta="Cancelación online hasta"
+            etiqueta="Cambios y cancelaciones online"
             htmlFor="cancelacion_min_horas"
             errores={e.cancelacion_min_horas}
-            ayuda="Horas antes del turno. Después, el cliente tiene que comunicarse con vos."
+            ayuda="Hasta cuándo puede hacerlo el cliente desde su link. Después, tiene que comunicarse con vos."
           >
             <Select id="cancelacion_min_horas" name="cancelacion_min_horas" defaultValue={valor("cancelacion_min_horas", negocio.cancelacion_min_horas)}>
               {[0, 1, 2, 3, 4, 6, 12, 24, 48, 72].map((h) => (

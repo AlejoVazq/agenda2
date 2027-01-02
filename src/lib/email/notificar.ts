@@ -4,6 +4,7 @@ import { comoServidor, sql } from "@/lib/db";
 import { enviarEmail } from "./enviar";
 import {
   emailAvisoPedidoDueno,
+  emailCambioDelCliente,
   emailCambioPorNegocio,
   emailConfirmacion,
   emailNuevaReserva,
@@ -13,6 +14,7 @@ import {
   emailPedidoNegocio,
   type AvisoPedidoDueno,
   type DatosPedidoEmail,
+  type DatosTurnoEmail,
 } from "./plantillas";
 
 // Avisos por mail. Leen con el rol del servidor porque quien dispara el aviso es
@@ -91,7 +93,7 @@ function equipoAvisado(t: TurnoEmail) {
   );
 }
 
-function avisarAlEquipo(turnoId: string, tipo: "nueva" | "cancelada") {
+function avisarAlEquipo(turnoId: string, tipo: "nueva" | "cancelada" | "cambiada", antes?: string) {
   after(async () => {
     const t = await leerTurno(turnoId);
     if (!t) return;
@@ -108,7 +110,8 @@ function avisarAlEquipo(turnoId: string, tipo: "nueva" | "cancelada") {
           negocio: t.negocio.nombre,
           zona_horaria: t.negocio.zona_horaria,
           sena: t.pago_estado === "aprobado" ? t.sena_monto : null,
-          cancelada: tipo === "cancelada",
+          tipo,
+          antes,
         }),
       );
     }
@@ -128,27 +131,42 @@ export function notificarCancelacionCliente(turnoId: string) {
   avisarAlEquipo(turnoId, "cancelada");
 }
 
+/** Lo que necesitan los mails que recibe el cliente. */
+function datosParaCliente(t: TurnoEmail): DatosTurnoEmail {
+  return {
+    token: t.token_cancelacion,
+    inicio: t.inicio,
+    fin: t.fin,
+    cliente: t.cliente,
+    servicio: t.servicio,
+    profesional: t.profesional,
+    precio: t.precio,
+    estado: t.estado,
+    sena: t.pago_estado === "aprobado" ? t.sena_monto : null,
+    negocio: t.negocio,
+    cancelacion_min_horas: t.negocio.cancelacion_min_horas,
+  };
+}
+
 /** Mail de confirmación al cliente que reservó online. */
 export function notificarConfirmacionCliente(turnoId: string) {
   after(async () => {
     const t = await leerTurno(turnoId);
     if (!t?.email || t.estado === "cancelado") return;
+    await enviarEmail(emailConfirmacion(t.email, datosParaCliente(t)));
+  });
+}
 
-    await enviarEmail(
-      emailConfirmacion(t.email, {
-        token: t.token_cancelacion,
-        inicio: t.inicio,
-        fin: t.fin,
-        cliente: t.cliente,
-        servicio: t.servicio,
-        profesional: t.profesional,
-        precio: t.precio,
-        estado: t.estado,
-        sena: t.pago_estado === "aprobado" ? t.sena_monto : null,
-        negocio: t.negocio,
-        cancelacion_min_horas: t.negocio.cancelacion_min_horas,
-      }),
-    );
+/**
+ * El cliente cambió el día o la hora desde su link: le llega cómo quedó, y al equipo
+ * también el horario que tenía (`antes`).
+ */
+export function notificarCambioDelCliente(turnoId: string, antes: string) {
+  avisarAlEquipo(turnoId, "cambiada", antes);
+  after(async () => {
+    const t = await leerTurno(turnoId);
+    if (!t?.email || t.estado === "cancelado") return;
+    await enviarEmail(emailCambioDelCliente(t.email, datosParaCliente(t)));
   });
 }
 
@@ -164,24 +182,7 @@ export function notificarCambioTurno(turnoId: string, tipo: "cancelado" | "repro
     // No avisar cambios de turnos que ya pasaron.
     if (new Date(t.fin) < new Date()) return;
 
-    await enviarEmail(
-      emailCambioPorNegocio(
-        t.email,
-        {
-          token: t.token_cancelacion,
-          inicio: t.inicio,
-          fin: t.fin,
-          cliente: t.cliente,
-          servicio: t.servicio,
-          profesional: t.profesional,
-          precio: t.precio,
-          estado: t.estado,
-          negocio: t.negocio,
-          cancelacion_min_horas: t.negocio.cancelacion_min_horas,
-        },
-        tipo,
-      ),
-    );
+    await enviarEmail(emailCambioPorNegocio(t.email, { ...datosParaCliente(t), sena: null }, tipo));
   });
 }
 

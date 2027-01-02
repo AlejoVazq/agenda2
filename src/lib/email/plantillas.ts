@@ -42,8 +42,8 @@ function plantilla({ titulo, intro, d, boton }: { titulo: string; intro: string;
     d.estado === "cancelado"
       ? ""
       : d.cancelacion_min_horas > 0
-      ? `Podés cancelar online hasta ${d.cancelacion_min_horas} ${d.cancelacion_min_horas === 1 ? "hora" : "horas"} antes del turno.`
-      : "Podés cancelar online hasta el momento del turno.";
+      ? `Podés cambiarlo o cancelarlo online hasta ${d.cancelacion_min_horas} ${d.cancelacion_min_horas === 1 ? "hora" : "horas"} antes del turno.`
+      : "Podés cambiarlo o cancelarlo online hasta el momento del turno.";
 
   const whatsapp = d.negocio.telefono
     ? linkWhatsApp(d.negocio.telefono, `Hola, soy ${d.cliente}. Te escribo por mi turno del ${formatFechaHora(d.inicio, tz)}.`)
@@ -86,7 +86,7 @@ function plantilla({ titulo, intro, d, boton }: { titulo: string; intro: string;
     "",
     ...filas.map(([k, v]) => `${k}: ${v}`),
     "",
-    `${d.estado === "cancelado" ? "Ver tu turno" : "Ver o cancelar tu turno"}: ${link}`,
+    `${d.estado === "cancelado" ? "Ver tu turno" : "Ver, cambiar o cancelar tu turno"}: ${link}`,
     politica,
     ...(whatsapp ? ["", `¿Necesitás avisar algo? Escribile a ${d.negocio.nombre} por WhatsApp: ${whatsapp}`] : []),
   ].join("\n");
@@ -100,7 +100,7 @@ export function emailConfirmacion(para: string, d: DatosTurnoEmail): Email {
     titulo: pendiente ? "Recibimos tu reserva" : "¡Tu turno está reservado!",
     intro: pendiente
       ? `Hola ${d.cliente.split(" ")[0]}, el negocio tiene que confirmar tu reserva. Te avisarán.`
-      : `Hola ${d.cliente.split(" ")[0]}, te esperamos. Guardá este mail: desde el botón podés ver o cancelar tu turno.`,
+      : `Hola ${d.cliente.split(" ")[0]}, te esperamos. Guardá este mail: desde el botón podés ver, cambiar o cancelar tu turno.`,
     d,
     boton: "Ver mi turno",
   });
@@ -108,6 +108,27 @@ export function emailConfirmacion(para: string, d: DatosTurnoEmail): Email {
     para,
     nombreRemitente: d.negocio.nombre,
     asunto: `${pendiente ? "Reserva recibida" : "Turno confirmado"} en ${d.negocio.nombre}: ${formatFechaHora(d.inicio, d.negocio.zona_horaria)}`,
+    html,
+    texto,
+  };
+}
+
+/** El cliente pasó su turno a otro día u hora desde su link. */
+export function emailCambioDelCliente(para: string, d: DatosTurnoEmail): Email {
+  const nombre = d.cliente.split(" ")[0];
+  const pendiente = d.estado === "pendiente";
+  const { html, texto } = plantilla({
+    titulo: pendiente ? "Recibimos el cambio de tu turno" : "Cambiaste tu turno",
+    intro: pendiente
+      ? `Hola ${nombre}, el negocio tiene que confirmar el horario nuevo. Te avisarán.`
+      : `Hola ${nombre}, tu turno quedó así. Te esperamos.`,
+    d,
+    boton: "Ver mi turno",
+  });
+  return {
+    para,
+    nombreRemitente: d.negocio.nombre,
+    asunto: `${pendiente ? "Cambio recibido" : "Cambiaste tu turno"} en ${d.negocio.nombre}: ${formatFechaHora(d.inicio, d.negocio.zona_horaria)}`,
     html,
     texto,
   };
@@ -149,23 +170,38 @@ export function emailNuevaReserva(
     negocio: string;
     zona_horaria: string;
     sena?: number | null;
-    /** El cliente canceló desde su link (mismo mail, otro título). */
-    cancelada?: boolean;
+    /** El cliente lo canceló o lo cambió desde su link (mismo mail, otro título). */
+    tipo?: "nueva" | "cancelada" | "cambiada";
+    /** Si lo cambió: el horario que tenía. */
+    antes?: string;
   },
 ): Email {
   const cuando = formatFechaHora(d.inicio, d.zona_horaria);
-  const titulo = d.cancelada ? "Un cliente canceló su turno" : d.pendiente ? "Nueva reserva para confirmar" : "Nueva reserva online";
-  const asunto = d.cancelada ? "Canceló" : d.pendiente ? "Reserva para confirmar" : "Nueva reserva";
+  const { titulo, asunto, nota } = {
+    nueva: d.pendiente
+      ? { titulo: "Nueva reserva para confirmar", asunto: "Reserva para confirmar", nota: null }
+      : { titulo: "Nueva reserva online", asunto: "Nueva reserva", nota: null },
+    cancelada: {
+      titulo: "Un cliente canceló su turno",
+      asunto: "Canceló",
+      nota: "El horario ya quedó libre en tu página de reservas.",
+    },
+    cambiada: {
+      titulo: d.pendiente ? "Un cliente cambió su turno: falta que lo confirmes" : "Un cliente cambió su turno",
+      asunto: d.pendiente ? "Cambio para confirmar" : "Cambió su turno",
+      nota: "El horario anterior ya quedó libre en tu página de reservas.",
+    },
+  }[d.tipo ?? "nueva"];
   const link = `${env.siteUrl}/panel/turnos/${d.turnoId}`;
   const filas: [string, string][] = [
     ["Cliente", d.cliente],
     ["Celular", d.telefono],
     ["Servicio", d.servicio],
-    ["Cuándo", cuando],
+    ...(d.antes ? ([["Antes", formatFechaHora(d.antes, d.zona_horaria)]] as [string, string][]) : []),
+    [d.antes ? "Ahora" : "Cuándo", cuando],
     ["Con", d.profesional],
   ];
   if (d.sena) filas.push(["Seña", `${formatPrecio(d.sena)} (pagada por Mercado Pago)`]);
-  const nota = d.cancelada ? "El horario ya quedó libre en tu página de reservas." : null;
   const html = `<!doctype html><html lang="es"><body style="font-family:Arial,Helvetica,sans-serif;color:#14231c;background:#f3eee4;padding:24px 12px">
   <div style="max-width:480px;margin:auto;background:#fff;border-radius:20px;padding:24px">
     <p style="margin:0;font-size:13px;font-weight:bold;color:#1f4d3a">${escapar(d.negocio)}</p>
@@ -186,12 +222,12 @@ export function emailNuevaReserva(
 
 export function emailRecordatorio(para: string, d: DatosTurnoEmail): Email {
   const aTiempo = Date.now() <= new Date(d.inicio).getTime() - d.cancelacion_min_horas * 3_600_000;
-  const aviso = aTiempo ? "cancelalo con tiempo desde el botón" : "avisale al negocio";
+  const aviso = aTiempo ? "cambialo o cancelalo con tiempo desde el botón" : "avisale al negocio";
   const { html, texto } = plantilla({
     titulo: "Te recordamos tu turno",
     intro: `Hola ${d.cliente.split(" ")[0]}, te esperamos. Si no podés venir, ${aviso}: ese horario lo puede usar otra persona.`,
     d,
-    boton: aTiempo ? "Ver o cancelar mi turno" : "Ver mi turno",
+    boton: aTiempo ? "Ver, cambiar o cancelar" : "Ver mi turno",
   });
   return {
     para,

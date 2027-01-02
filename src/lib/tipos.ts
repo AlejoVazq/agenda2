@@ -4,6 +4,12 @@
 export type Rol = "dueno" | "empleado";
 export type EstadoTurno = "pendiente" | "confirmado" | "cancelado" | "completado" | "ausente";
 
+/** Horario libre para reservar. */
+export type HorarioLibre = { inicio: string; fin: string };
+// "ok: false" es que no se pudo consultar, que no es lo mismo que no haber lugar.
+export type RespuestaDias = { ok: true; dias: string[] } | { ok: false };
+export type RespuestaHorarios = { ok: true; horarios: HorarioLibre[] } | { ok: false };
+
 export const RUBROS = {
   peluqueria_masculina: "Peluquería masculina",
   peluqueria_femenina: "Peluquería femenina",

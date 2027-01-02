@@ -116,7 +116,7 @@ export default async function PaginaAyuda() {
             <li>
               <strong>Al reservar online:</strong>{" "}
               {negocio.confirmacion_automatica
-                ? "la confirmación, con un link para ver o cancelar el turno."
+                ? "la confirmación, con un link para ver, cambiar o cancelar el turno."
                 : "un aviso de que recibiste la reserva, y otro cuando la confirmás."}
             </li>
             <li>
@@ -141,13 +141,17 @@ export default async function PaginaAyuda() {
             ) : null}
           </ul>
         </Tema>
-        <Tema titulo="Si el cliente quiere cancelar">
+        <Tema titulo="Si el cliente quiere cambiar o cancelar">
           <p>
             Lo hace desde el link de su turno,{" "}
             {negocio.cancelacion_min_horas > 0
               ? `hasta ${negocio.cancelacion_min_horas} horas antes, o dentro de los 15 minutos de haber reservado.`
               : "hasta el momento del turno."}{" "}
-            El horario queda libre y te llega un mail.
+            El horario que tenía queda libre y te llega un mail.
+          </p>
+          <p>
+            Si lo cambia, elige entre tus horarios libres: sigue siendo el mismo servicio, con la misma persona y al
+            mismo precio.{negocio.confirmacion_automatica ? "" : " Queda pendiente hasta que lo confirmes."}
           </p>
         </Tema>
       </Grupo>

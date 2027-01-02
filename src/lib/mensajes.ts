@@ -19,5 +19,5 @@ export function mensajeRecordatorio(t: {
   negocio: { nombre: string; direccion: string | null; zona_horaria: string };
 }) {
   const lugar = t.negocio.direccion ? `${t.negocio.nombre} (${t.negocio.direccion})` : t.negocio.nombre;
-  return `Hola ${t.cliente.split(" ")[0]}! Te recuerdo tu turno de ${t.servicio} ${cuandoEs(t.inicio, t.negocio.zona_horaria)} en ${lugar}. Si no podés venir, avisame o cancelalo acá: ${t.link}`;
+  return `Hola ${t.cliente.split(" ")[0]}! Te recuerdo tu turno de ${t.servicio} ${cuandoEs(t.inicio, t.negocio.zona_horaria)} en ${lugar}. Si no podés venir, avisame. También podés cambiarlo o cancelarlo acá: ${t.link}`;
 }
