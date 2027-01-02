@@ -18,8 +18,8 @@ export default async function LayoutPanel({ children }: { children: ReactNode })
   const logo = urlLogo(negocio.slug, await versionLogo(negocio.id));
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-zinc-200/80 bg-white/70 px-4 py-5 backdrop-blur lg:flex">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr] print:block print:min-h-0">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-zinc-200/80 bg-white/70 px-4 py-5 backdrop-blur lg:flex print:hidden">
         <Link href="/panel" className="px-2">
           <Logo />
         </Link>
@@ -62,7 +62,7 @@ export default async function LayoutPanel({ children }: { children: ReactNode })
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-zinc-200/80 bg-fondo/85 px-4 py-3 backdrop-blur-xl lg:hidden">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-zinc-200/80 bg-fondo/85 px-4 py-3 backdrop-blur-xl lg:hidden print:hidden">
           <Link href="/panel" className="flex min-w-0 items-center gap-2.5">
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element -- imagen propia, ya chica (≤512 px)
@@ -81,8 +81,10 @@ export default async function LayoutPanel({ children }: { children: ReactNode })
             <button className="rounded-lg px-2 py-1 text-sm font-medium text-zinc-600 hover:bg-zinc-100">Salir</button>
           </form>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-5 sm:px-6 lg:pb-12 lg:pt-8">
-          <AvisoSuscripcion suscripcion={suscripcion} esDueno={esDueno} />
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-5 sm:px-6 lg:pb-12 lg:pt-8 print:max-w-none print:p-0">
+          <div className="print:hidden">
+            <AvisoSuscripcion suscripcion={suscripcion} esDueno={esDueno} />
+          </div>
           {children}
         </main>
       </div>

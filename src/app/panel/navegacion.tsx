@@ -88,7 +88,7 @@ export function BarraInferior({ esDueno, slug }: { esDueno: boolean; slug: strin
   const enResto = resto.some((i) => activo(pathname, i.href));
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200/80 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200/80 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden print:hidden">
       <div className="grid grid-cols-4">
         {principales.map((i) => (
           <Link

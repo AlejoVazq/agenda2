@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { BotonCopiar } from "@/components/copiar";
-import { EncabezadoPagina } from "@/components/ui";
+import { BotonLink, EncabezadoPagina } from "@/components/ui";
 import { requerirPanel } from "@/lib/auth";
 import { env, integracionesDisponibles } from "@/lib/env";
 
@@ -46,6 +46,15 @@ export default async function PaginaAyuda() {
           </p>
           <Copiable texto={link} etiqueta="Copiar link" />
         </Tema>
+        <Tema titulo="Cartel para el local">
+          <p>
+            Una hoja con un código QR para pegar en el local. Tus clientes lo apuntan con la cámara del celular y sacan
+            el turno.
+          </p>
+          <BotonLink href="/panel/cartel" variante="secundario" tamano="sm">
+            Ver el cartel
+          </BotonLink>
+        </Tema>
       </Grupo>
 
       <Grupo titulo="Turnos">
@@ -55,6 +64,12 @@ export default async function PaginaAyuda() {
             podés mandarle los datos al cliente por WhatsApp.
           </p>
           <p>Si viene siempre el mismo día y horario, elegí una opción en “Repetir” y queda como turno fijo.</p>
+        </Tema>
+        <Tema titulo="Recordar los turnos por WhatsApp">
+          <p>
+            En “Turnos”, tocá “Avisar por WhatsApp” y elegí el día. “Avisar” abre WhatsApp con el recordatorio ya
+            escrito: solo tenés que enviarlo. Queda anotado a quién le avisaste.
+          </p>
         </Tema>
         <Tema titulo="Mover un turno">
           <p>

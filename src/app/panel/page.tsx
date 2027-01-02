@@ -188,7 +188,13 @@ export default async function InicioPanel({ searchParams }: PageProps<"/panel">)
           </a>
           <p className="mt-0.5 text-sm text-white/60">Compartilo en Instagram, WhatsApp y Google.</p>
         </div>
-        <div className="relative flex shrink-0 gap-2">
+        <div className="relative flex shrink-0 flex-wrap gap-2">
+          <Link
+            href="/panel/cartel"
+            className="inline-flex h-9 items-center rounded-lg bg-white/10 px-3 text-sm font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+          >
+            Cartel con QR
+          </Link>
           <BotonCopiar texto={linkPublico} />
           <a
             className="inline-flex h-9 items-center rounded-lg bg-emerald-500 px-3 text-sm font-semibold text-white transition hover:bg-emerald-600"
