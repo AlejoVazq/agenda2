@@ -21,6 +21,7 @@ const ITEMS: Item[] = [
   { href: "/panel/integraciones", texto: "Integraciones", icono: "enchufe" },
   { href: "/panel/equipo", texto: "Accesos", icono: "llave", soloDueno: true },
   { href: "/panel/negocio", texto: "Mi negocio", icono: "ajustes", soloDueno: true },
+  { href: "/panel/ayuda", texto: "Ayuda", icono: "ayuda" },
 ];
 
 const ICONOS = {
@@ -34,6 +35,8 @@ const ICONOS = {
   llave: "M15 7a4 4 0 1 1-3.9 4.9L3 20v-3h3v-3h3l1.1-1.1A4 4 0 0 1 15 7zM16 9h.01",
   ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
   mas: "M5 12h.01M12 12h.01M19 12h.01",
+  ayuda: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 3-2.9 3M12 17h.01",
+  externo: "M7 17 17 7M8 7h9v9",
   grafico: "M3 3v18h18M8 17v-5M13 17V8M18 17v-8",
   estrella: "M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z",
   enchufe: "M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5",
@@ -78,7 +81,7 @@ export function MenuLateral({ esDueno }: { esDueno: boolean }) {
 }
 
 /** Barra inferior (móvil) con los accesos principales + "Más". */
-export function BarraInferior({ esDueno }: { esDueno: boolean }) {
+export function BarraInferior({ esDueno, slug }: { esDueno: boolean; slug: string }) {
   const pathname = usePathname();
   const principales = ITEMS.filter((i) => i.movil);
   const resto = ITEMS.filter((i) => !i.movil && (esDueno || !i.soloDueno));
@@ -110,7 +113,16 @@ export function BarraInferior({ esDueno }: { esDueno: boolean }) {
             <Icono nombre="mas" />
             Más
           </summary>
-          <div className="absolute bottom-full right-2 mb-2 w-56 origin-bottom-right animate-menu rounded-2xl border border-zinc-200 bg-white p-2 shadow-xl">
+          <div className="absolute bottom-full right-2 mb-2 max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-60 origin-bottom-right animate-menu overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-2 shadow-xl">
+            <a
+              href={`/n/${slug}`}
+              target="_blank"
+              onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}
+              className="flex items-center gap-3 rounded-xl bg-marca-50 px-3 py-2.5 text-sm font-semibold text-marca-800"
+            >
+              <Icono nombre="externo" />
+              Ver mi página pública
+            </a>
             {resto.map((i) => (
               <Link
                 key={i.href}

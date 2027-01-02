@@ -23,18 +23,29 @@ export default async function InicioPanel({ searchParams }: PageProps<"/panel">)
   const linkPublico = `${env.siteUrl}/n/${negocio.slug}`;
 
   // Checklist de configuración (solo dueño).
-  let pasos: { texto: string; hecho: boolean; href: string }[] = [];
+  let pasos: { texto: string; hecho: boolean; href: string; otraPestana?: boolean }[] = [];
   let aDevolver: { id: string; inicio: string; cliente: { nombre: string } | null }[] = [];
   let pedidos = { pendientes: 0, por_entregar: 0 };
   if (esDueno) {
-    const [conteo, devoluciones, conteoPedidos] = await comoUsuario(userId, (tx) =>
+    const [conteo, sinHorario, devoluciones, conteoPedidos] = await comoUsuario(userId, (tx) =>
       Promise.all([
-        tx.uno<{ servicios: number; profesionales: number; horarios: number; asignaciones: number }>(sql`
+        tx.uno<{ con_precio: boolean; profesionales: number; asignaciones: number; turno_online: boolean }>(sql`
           select
-            (select count(*) from public.servicios where negocio_id = ${negocio.id} and activo) as servicios,
+            exists (
+              select 1 from public.servicios s
+              left join public.profesional_servicio ps on ps.servicio_id = s.id
+              where s.negocio_id = ${negocio.id} and s.activo and coalesce(ps.precio, s.precio) is not null
+            ) as con_precio,
             (select count(*) from public.profesionales where negocio_id = ${negocio.id} and activo) as profesionales,
-            (select count(*) from public.horarios_profesional where negocio_id = ${negocio.id}) as horarios,
-            (select count(*) from public.profesional_servicio where negocio_id = ${negocio.id}) as asignaciones`),
+            (select count(*) from public.profesional_servicio where negocio_id = ${negocio.id}) as asignaciones,
+            exists (select 1 from public.turnos where negocio_id = ${negocio.id} and origen = 'online') as turno_online`),
+        // Solo agendas que ve: el horario de otro dueño lo carga esa persona.
+        tx.uno<{ id: string; nombre: string }>(sql`
+          select p.id, p.nombre from public.profesionales p
+          where p.negocio_id = ${negocio.id} and p.activo and public.ve_agenda(p.negocio_id, p.id)
+            and not exists (select 1 from public.horarios_profesional h where h.profesional_id = p.id)
+          order by p.orden, p.nombre
+          limit 1`),
         tx.varios<(typeof aDevolver)[number]>(sql`
           select t.id, t.inicio, json_build_object('nombre', coalesce(t.nombre_reserva, c.nombre)) as cliente
           from public.turnos t
@@ -51,10 +62,20 @@ export default async function InicioPanel({ searchParams }: PageProps<"/panel">)
     aDevolver = devoluciones;
     if (conteoPedidos) pedidos = conteoPedidos;
     pasos = [
-      { texto: "Cargá tus servicios con duración y precio", hecho: (conteo?.servicios ?? 0) > 0, href: "/panel/servicios" },
+      { texto: "Revisá tus servicios y poneles precio", hecho: Boolean(conteo?.con_precio), href: "/panel/servicios" },
       { texto: "Agregá a las personas que atienden", hecho: (conteo?.profesionales ?? 0) > 0, href: "/panel/profesionales" },
       { texto: "Elegí quién hace cada servicio", hecho: (conteo?.asignaciones ?? 0) > 0, href: "/panel/servicios" },
-      { texto: "Definí los horarios de atención", hecho: (conteo?.horarios ?? 0) > 0, href: "/panel/profesionales" },
+      {
+        texto: sinHorario ? `Cargá los horarios de ${sinHorario.nombre}` : "Definí los horarios de atención",
+        hecho: (conteo?.profesionales ?? 0) > 0 && !sinHorario,
+        href: sinHorario ? `/panel/profesionales/${sinHorario.id}` : "/panel/profesionales",
+      },
+      {
+        texto: "Probá tu página: sacá un turno como si fueras un cliente",
+        hecho: Boolean(conteo?.turno_online),
+        href: `/n/${negocio.slug}`,
+        otraPestana: true,
+      },
     ];
   }
   const pendientes = pasos.filter((p) => !p.hecho);
@@ -117,12 +138,16 @@ export default async function InicioPanel({ searchParams }: PageProps<"/panel">)
           <ul className="mt-4 space-y-2">
             {pasos.map((p) => (
               <li key={p.texto}>
-                <Link href={p.href} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-sm hover:bg-marca-50">
+                <Link
+                  href={p.href}
+                  target={p.otraPestana ? "_blank" : undefined}
+                  className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-sm hover:bg-marca-50"
+                >
                   <span
                     className={
                       p.hecho
-                        ? "grid size-5 place-items-center rounded-full bg-emerald-500 text-[11px] text-white"
-                        : "size-5 rounded-full border-2 border-zinc-300"
+                        ? "grid size-5 shrink-0 place-items-center rounded-full bg-emerald-500 text-[11px] text-white"
+                        : "size-5 shrink-0 rounded-full border-2 border-zinc-300"
                     }
                   >
                     {p.hecho ? "✓" : null}

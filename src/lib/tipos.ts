@@ -39,6 +39,8 @@ export interface Negocio {
   /** Color de la página de reservas (#rrggbb); null = el verde de la marca. */
   color: string | null;
   activo: boolean;
+  /** Se muestran y se piden opiniones (migración 0012). */
+  resenas_activas: boolean;
   /** Tienda de productos (migración 0020). */
   tienda_activa: boolean;
   tienda_medios: MedioPago[];

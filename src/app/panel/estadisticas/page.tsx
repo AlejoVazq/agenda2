@@ -28,6 +28,8 @@ type Estadisticas = {
 };
 
 const PERIODOS = {
+  hoy: "Hoy",
+  semana: "Esta semana",
   mes: "Este mes",
   "mes-anterior": "Mes anterior",
   "30d": "Últimos 30 días",
@@ -39,6 +41,13 @@ function rango(periodo: Periodo, tz: string): [Date, Date] {
   const hoy = fechaLocalISO(new Date(), tz);
   const primeroDelMes = `${hoy.slice(0, 8)}01`;
   switch (periodo) {
+    case "hoy":
+      return [localADate(hoy, "00:00", tz), localADate(sumarDias(hoy, 1), "00:00", tz)];
+    case "semana": {
+      // De lunes a domingo (getUTCDay: 0 es domingo).
+      const lunes = sumarDias(hoy, -((new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7));
+      return [localADate(lunes, "00:00", tz), localADate(sumarDias(lunes, 7), "00:00", tz)];
+    }
     case "mes": {
       const [a, m] = hoy.split("-").map(Number);
       const siguiente = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
@@ -201,15 +210,17 @@ export default async function PaginaEstadisticas({ searchParams }: PageProps<"/p
                 />
               </Tarjeta>
             )}
-            <Tarjeta className="lg:col-span-2">
-              <h2 className="mb-4 font-bold">Días con más turnos</h2>
-              <Barras
-                filas={[1, 2, 3, 4, 5, 6, 0].map((d) => ({
-                  etiqueta: DIAS_SEMANA[d],
-                  valor: e.por_dia_semana.find((x) => x.dia === d)?.cantidad ?? 0,
-                }))}
-              />
-            </Tarjeta>
+            {periodo === "hoy" ? null : (
+              <Tarjeta className="lg:col-span-2">
+                <h2 className="mb-4 font-bold">Días con más turnos</h2>
+                <Barras
+                  filas={[1, 2, 3, 4, 5, 6, 0].map((d) => ({
+                    etiqueta: DIAS_SEMANA[d],
+                    valor: e.por_dia_semana.find((x) => x.dia === d)?.cantidad ?? 0,
+                  }))}
+                />
+              </Tarjeta>
+            )}
           </div>
         </>
       )}

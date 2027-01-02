@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Isotipo, Logo } from "@/components/ui";
@@ -6,6 +7,9 @@ import { requerirPanel } from "@/lib/auth";
 import { urlLogo, versionLogo } from "@/lib/logo";
 import { AvisoSuscripcion } from "./aviso-suscripcion";
 import { BarraInferior, MenuLateral } from "./navegacion";
+
+// Para instalar el panel como app en el celular.
+export const metadata: Metadata = { manifest: "/panel.webmanifest" };
 
 // Segunda capa de seguridad: además del proxy (sesión), acá se exige que el
 // usuario pertenezca a un negocio. Las páginas solo-dueño usan requerirDueno().
@@ -83,7 +87,7 @@ export default async function LayoutPanel({ children }: { children: ReactNode })
         </main>
       </div>
 
-      <BarraInferior esDueno={esDueno} />
+      <BarraInferior esDueno={esDueno} slug={negocio.slug} />
     </div>
   );
 }
