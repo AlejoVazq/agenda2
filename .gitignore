@@ -48,3 +48,9 @@ supabase/.branches/
 
 # Postgres local de desarrollo (npm run db:local)
 /.pgdata/
+
+# Notas de negocio y estrategia: el repo es público, no se suben
+/docs/privado/
+
+# Caché del hook de diseño (se regenera solo)
+/.impeccable/hook.cache.json

@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "createdAt": "2026-11-25T01:46:24.166Z",
+        "reason": "project brand font per CLAUDE.md identidad visual (2026-11-12); mails reuse it"
+      },
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "files": [
+          "src/lib/email/plantillas.ts"
+        ],
+        "createdAt": "2026-12-03T19:41:40.890Z",
+        "reason": "Claude: Arial es la fuente segura para clientes de mail (no cargan fuentes web); plantillas de mails existentes, no tocadas en esta sesión"
+      }
+    ]
+  }
+}
