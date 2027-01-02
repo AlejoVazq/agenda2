@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { Estrellas } from "@/components/estrellas";
 import { clasesBoton, cx, Insignia, Textarea } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import { formatFechaCorta } from "@/lib/fechas";
 import type { EstadoAccion } from "@/lib/tipos";
 import { activarResenas, eliminarResena, ocultarComentario, responderResena } from "./acciones";
@@ -38,7 +39,7 @@ export function InterruptorOpiniones({ activas, slug }: { activas: boolean; slug
           aria-checked={activas}
           aria-label="Mostrar y pedir opiniones"
           disabled={pendiente}
-          onClick={() => iniciar(async () => setEstado(await activarResenas(!activas)))}
+          onClick={() => iniciar(async () => setEstado(await activarResenas(!activas).catch(errorDeConexion)))}
           className={cx(
             "relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60",
             activas ? "bg-marca-700" : "bg-zinc-300",
@@ -145,7 +146,7 @@ export function OpinionPanel({ opinion: o, zona }: { opinion: OpinionDelPanel; z
             <button
               type="button"
               disabled={pendiente}
-              onClick={() => iniciar(async () => setEstadoOculto(await ocultarComentario(o.id, !o.comentario_oculto)))}
+              onClick={() => iniciar(async () => setEstadoOculto(await ocultarComentario(o.id, !o.comentario_oculto).catch(errorDeConexion)))}
               className={clasesBoton("fantasma", "sm")}
             >
               {o.comentario_oculto ? "Mostrar comentario" : "Ocultar comentario"}
@@ -157,7 +158,7 @@ export function OpinionPanel({ opinion: o, zona }: { opinion: OpinionDelPanel; z
               <button
                 type="button"
                 disabled={pendiente}
-                onClick={() => iniciar(async () => setEstadoOculto(await eliminarResena(o.id)))}
+                onClick={() => iniciar(async () => setEstadoOculto(await eliminarResena(o.id).catch(errorDeConexion)))}
                 className="rounded-lg bg-red-600 px-2.5 py-1 font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
               >
                 {pendiente ? "Eliminando…" : "Sí, eliminar"}

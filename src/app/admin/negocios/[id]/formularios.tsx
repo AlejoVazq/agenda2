@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { BotonCopiar } from "@/components/copiar";
 import { Aviso, Boton, Campo, Casilla, Input, Select, Textarea } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import type { EstadoAccion } from "@/lib/tipos";
 import {
   agregarNota,
@@ -283,7 +284,7 @@ export function BotonAvisoWhatsApp({ negocioId, estado, href }: { negocioId: str
       href={href}
       target="_blank"
       rel="noopener"
-      onClick={() => iniciar(() => registrarAvisoWhatsApp(negocioId, estado))}
+      onClick={() => iniciar(async () => void (await registrarAvisoWhatsApp(negocioId, estado).catch(errorDeConexion)))}
       className="inline-flex h-9 items-center gap-2 rounded-lg bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700"
     >
       Avisar por WhatsApp

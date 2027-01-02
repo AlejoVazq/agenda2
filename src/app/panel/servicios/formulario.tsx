@@ -4,6 +4,7 @@ import { useTransition, useState } from "react";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { InputTelefonoLocal } from "@/components/telefono-local";
 import { Boton, Campo, Casilla, Input, Textarea, Aviso } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import type { EstadoAccion, Servicio } from "@/lib/tipos";
 import { eliminarServicio, guardarServicio } from "./acciones";
 
@@ -279,7 +280,7 @@ export function EliminarServicio({ id }: { id: string }) {
             variante="peligro"
             tamano="sm"
             disabled={pendiente}
-            onClick={() => iniciar(async () => setEstado(await eliminarServicio(id)))}
+            onClick={() => iniciar(async () => setEstado(await eliminarServicio(id).catch(errorDeConexion)))}
           >
             {pendiente ? "Eliminando…" : "Sí, eliminar"}
           </Boton>

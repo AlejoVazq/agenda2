@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { MensajeAccion } from "@/components/formularios";
 import { clasesBoton, cx, Tarjeta } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import { COLOR_MARCA, COLORES_SUGERIDOS, colorLegible, esColorHex, estiloTema } from "@/lib/apariencia";
 import type { EstadoAccion } from "@/lib/tipos";
 import { guardarColor, quitarPortada, subirPortada } from "./acciones";
@@ -77,7 +78,7 @@ export function AparienciaNegocio({
       }
       const datos = new FormData();
       datos.set("portada", imagen, "portada.jpg");
-      const r = await subirPortada(datos);
+      const r = await subirPortada(datos).catch(errorDeConexion);
       setEstado(r);
       if (r.ok) setPortada(URL.createObjectURL(imagen));
     });
@@ -85,7 +86,7 @@ export function AparienciaNegocio({
 
   function sacarFoto() {
     iniciar(async () => {
-      const r = await quitarPortada();
+      const r = await quitarPortada().catch(errorDeConexion);
       setEstado(r);
       if (r.ok) setPortada(null);
     });
@@ -93,7 +94,7 @@ export function AparienciaNegocio({
 
   function guardar() {
     iniciar(async () => {
-      const r = await guardarColor(color);
+      const r = await guardarColor(color).catch(errorDeConexion);
       setEstado(r);
       if (r.ok) setGuardado(color);
     });

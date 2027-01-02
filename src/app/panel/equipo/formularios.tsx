@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { BotonCopiar } from "@/components/copiar";
 import { Aviso, Boton, Campo, Input, Select } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import type { Profesional } from "@/lib/tipos";
 import { invitarEmpleado, quitarAcceso, regenerarLink, type EstadoInvitacion } from "./acciones";
 
@@ -91,7 +92,7 @@ export function AccionesEmpleado({ perfilId, puedeQuitar = true }: { perfilId: s
           variante="secundario"
           tamano="sm"
           disabled={pendiente}
-          onClick={() => iniciar(async () => setEstado(await regenerarLink(perfilId)))}
+          onClick={() => iniciar(async () => setEstado(await regenerarLink(perfilId).catch(errorDeConexion)))}
         >
           Nuevo link de acceso
         </Boton>
@@ -101,7 +102,7 @@ export function AccionesEmpleado({ perfilId, puedeQuitar = true }: { perfilId: s
               variante="peligro"
               tamano="sm"
               disabled={pendiente}
-              onClick={() => iniciar(async () => setEstado(await quitarAcceso(perfilId)))}
+              onClick={() => iniciar(async () => setEstado(await quitarAcceso(perfilId).catch(errorDeConexion)))}
             >
               Confirmar
             </Boton>

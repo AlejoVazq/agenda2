@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { MensajeAccion } from "@/components/formularios";
 import { MiniaturaProducto } from "@/components/miniatura-producto";
 import { clasesBoton } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import { achicarImagen } from "@/lib/achicar-imagen";
 import type { EstadoAccion } from "@/lib/tipos";
 import { quitarFotoProducto, subirFotoProducto } from "../acciones";
@@ -33,7 +34,7 @@ export function FotoProducto({ productoId, nombre, url }: { productoId: string; 
       }
       const datos = new FormData();
       datos.set("foto", imagen, "foto");
-      const r = await subirFotoProducto(productoId, datos);
+      const r = await subirFotoProducto(productoId, datos).catch(errorDeConexion);
       setEstado(r);
       if (r.ok) setVista(URL.createObjectURL(imagen));
     });
@@ -41,7 +42,7 @@ export function FotoProducto({ productoId, nombre, url }: { productoId: string; 
 
   function quitar() {
     iniciar(async () => {
-      const r = await quitarFotoProducto(productoId);
+      const r = await quitarFotoProducto(productoId).catch(errorDeConexion);
       setEstado(r);
       if (r.ok) setVista(null);
     });

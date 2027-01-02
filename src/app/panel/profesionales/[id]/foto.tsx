@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { MensajeAccion } from "@/components/formularios";
 import { clasesBoton } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import { achicarImagen } from "@/lib/achicar-imagen";
 import type { EstadoAccion } from "@/lib/tipos";
 import { quitarFotoProfesional, subirFotoProfesional } from "../acciones";
@@ -42,7 +43,7 @@ export function FotoProfesional({
       }
       const datos = new FormData();
       datos.set("foto", imagen, "foto");
-      const r = await subirFotoProfesional(profesionalId, datos);
+      const r = await subirFotoProfesional(profesionalId, datos).catch(errorDeConexion);
       setEstado(r);
       if (r.ok) setVista(URL.createObjectURL(imagen));
     });
@@ -50,7 +51,7 @@ export function FotoProfesional({
 
   function quitar() {
     iniciar(async () => {
-      const r = await quitarFotoProfesional(profesionalId);
+      const r = await quitarFotoProfesional(profesionalId).catch(errorDeConexion);
       setEstado(r);
       if (r.ok) setVista(null);
     });

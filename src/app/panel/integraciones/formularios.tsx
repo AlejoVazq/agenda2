@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { BotonAccion } from "@/components/boton-accion";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { Campo, Casilla, cx, Input, Select } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import type { Negocio } from "@/lib/tipos";
 import {
   cambiarImportarOcupado,
@@ -33,7 +34,7 @@ export function AccionesCalendario({ profesionalId, importarOcupado }: { profesi
             const valor = e.target.checked;
             setImportar(valor);
             iniciar(async () => {
-              const r = await cambiarImportarOcupado(profesionalId, valor);
+              const r = await cambiarImportarOcupado(profesionalId, valor).catch(errorDeConexion);
               if (r.error) setImportar(!valor);
             });
           }}
