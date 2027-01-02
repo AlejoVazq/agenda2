@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { env } from "@/lib/env";
 import { MARCA } from "@/lib/marca";
@@ -31,7 +32,7 @@ export default function PaginaPrivacidad() {
     <main className="mx-auto max-w-2xl space-y-6 px-4 py-10 text-sm leading-relaxed text-zinc-700 sm:px-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-tinta">Política de privacidad</h1>
-        <p className="mt-1 text-xs text-zinc-500">Última actualización: 12 de noviembre de 2026.</p>
+        <p className="mt-1 text-xs text-zinc-500">Última actualización: 2 de enero de 2027.</p>
       </div>
 
       <p>
@@ -43,14 +44,30 @@ export default function PaginaPrivacidad() {
         <ul className="list-disc space-y-1 pl-5">
           <li>
             <strong>Si reservás un turno:</strong> tu nombre, celular y email, los turnos que pediste y si asististe o no.
+            El negocio también puede cargar tus datos y sumar notas.
+          </li>
+          <li>
+            <strong>Si hacés un pedido en la tienda:</strong> tu nombre, email y celular (si lo dejás), los productos, el
+            total, la forma de pago, el estado del pedido y, si lo pediste desde un turno, cuál. Si pagás con Mercado Pago,
+            también el número de ese pago. No vemos ni guardamos datos de tu tarjeta.
+          </li>
+          <li>
+            <strong>Si dejás una opinión:</strong> las estrellas, el comentario, tu nombre y, si corresponde, el profesional
+            y el servicio. Se publica con tu nombre y la inicial del apellido. Si opinás sin turno, guardamos el nombre ya
+            abreviado.
           </li>
           <li>
             <strong>Si tenés un negocio o trabajás en uno:</strong> tu nombre, tu email, tu contraseña (guardada cifrada,
-            nunca en texto), los datos del negocio, su agenda, sus servicios y su equipo.
+            nunca en texto), los datos del negocio, su agenda, sus servicios, sus productos y su equipo.
+          </li>
+          <li>
+            <strong>Fotos que sube el negocio:</strong> el logo, la portada y las fotos de productos se ven en su página
+            pública. Las fotos de los profesionales se ven solo en el panel. El negocio las puede cambiar o quitar.
           </li>
           <li>
             <strong>Datos técnicos:</strong> para mantener tu sesión iniciada guardamos la dirección IP y el navegador de
             cada sesión. Para frenar abusos contamos los intentos por IP, guardando solo una versión cifrada (hash) de la IP.
+            El carrito de la tienda se guarda en tu propio dispositivo.
           </li>
           <li>
             <strong>Si conectás Google Calendar:</strong> lo que se detalla en <a href="#google" className="underline">Datos de Google</a>.
@@ -60,18 +77,36 @@ export default function PaginaPrivacidad() {
 
       <Seccion titulo="Para qué los usamos">
         <p>
-          Para que funcione el servicio: gestionar los turnos, mandar la confirmación y los recordatorios, aplicar los
-          límites de reserva de cada negocio, mantener la seguridad de las cuentas y avisarle al negocio sobre su plan. No
-          usamos tus datos para publicidad ni los vendemos.
+          Para que funcione el servicio: gestionar los turnos y los pedidos, mandar las confirmaciones, los recordatorios y
+          el mail para opinar, aplicar los límites de cada negocio, mantener la seguridad de las cuentas y avisarle al
+          negocio sobre su plan. No usamos tus datos para publicidad ni los vendemos.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="Quién es responsable">
+        <p>
+          De los datos de los clientes de un negocio (turnos, pedidos y opiniones), el responsable es ese negocio.{" "}
+          {MARCA.nombre} los trata por encargo suyo, como se explica en los{" "}
+          <Link href="/terminos" className="font-semibold text-marca-700 underline">
+            términos de uso
+          </Link>
+          . La venta y la entrega de los productos también son del negocio.
         </p>
       </Seccion>
 
       <Seccion titulo="Quién accede">
         <p>
-          El negocio donde reservaste y su equipo ven los datos de tus turnos. Para prestar el servicio usamos proveedores
-          que procesan datos en nuestro nombre: el alojamiento de los servidores y la base de datos (Hostinger) y el envío
-          de mails (Resend). Si un negocio activa funciones opcionales, también intervienen Google (Calendar) o Meta
-          (WhatsApp). Algunos de estos servidores pueden estar fuera de Argentina.
+          El negocio donde reservaste ve los datos de tus turnos. Cada empleado ve los de su agenda. Los pedidos los ven solo
+          los dueños. Tu opinión la ve cualquiera que entre a la página del negocio.
+        </p>
+        <p>
+          Quien tenga el link de tu turno o de tu pedido puede ver sus datos: no lo compartas con quien no quieras.
+        </p>
+        <p>
+          Para prestar el servicio usamos proveedores que procesan datos en nuestro nombre: el alojamiento de los servidores
+          y la base de datos (Hostinger) y el envío de mails (Resend). Si pagás con Mercado Pago, le pasamos tu nombre, tu
+          email y el detalle de lo que pagás. Si un negocio activa funciones opcionales, también intervienen Google (Calendar)
+          o Meta (WhatsApp). Algunos de estos servidores pueden estar fuera de Argentina.
         </p>
         <p>
           Si el profesional que te atiende conectó su Google Calendar, el turno (servicio, horario, tu nombre y tu contacto)
@@ -147,15 +182,25 @@ export default function PaginaPrivacidad() {
 
       <Seccion titulo="Cuánto tiempo los guardamos">
         <p>
-          Mientras el negocio use {MARCA.nombre}. Si un negocio deja de usarlo o alguien pide el borrado de sus datos, los
-          eliminamos, salvo lo que debamos conservar por ley. Las copias de seguridad se borran solas a los 14 días.
+          Mientras el negocio tenga su cuenta, también si está apagada o dada de baja, para que pueda volver. Los borramos
+          cuando el negocio o la persona lo piden, salvo lo que debamos conservar por ley. Si eliminamos un negocio, queda un
+          registro mínimo de la baja (nombre del negocio y del dueño, sus mails, cantidades y pagos del plan). Las copias de
+          seguridad del servidor se borran solas a los 14 días.
         </p>
       </Seccion>
 
       <Seccion titulo="Tus derechos">
         <p>
-          Podés pedir ver, corregir o borrar tus datos escribiendo a {contacto}. La Ley 25.326 protege estos derechos, y la
-          Agencia de Acceso a la Información Pública es el organismo de control que atiende los reclamos.
+          Podés pedir ver, corregir o borrar tus datos. Si sos cliente de un negocio, pedíselo primero al negocio. También
+          podés escribirnos a {contacto}.
+        </p>
+        <p>
+          Si el negocio borra tu ficha, se borran tu celular, tu mail y las notas de la ficha. Los turnos pasados quedan en
+          su agenda con tu nombre y el precio. Los pedidos y las opiniones se guardan aparte: si querés borrarlos, pedilo.
+        </p>
+        <p>
+          La Ley 25.326 protege estos derechos. La Agencia de Acceso a la Información Pública (AAIP) es el órgano de control
+          y recibe los reclamos.
         </p>
       </Seccion>
 
