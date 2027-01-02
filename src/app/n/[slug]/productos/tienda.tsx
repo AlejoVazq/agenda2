@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { FotoAmpliable } from "@/components/foto-ampliable";
 import { MiniaturaProducto } from "@/components/miniatura-producto";
 import { Aviso, Boton, Campo, Input, Insignia } from "@/components/ui";
 import { formatFechaLarga, formatHora, formatPrecio } from "@/lib/fechas";
+import { CARACTERISTICA, DIGITOS_NUMERO } from "@/lib/telefono-local";
 import type { MedioPago } from "@/lib/tipos";
 import { MEDIOS_PEDIDO } from "@/lib/tipos";
 import { pedir } from "./acciones";
@@ -60,7 +62,8 @@ function textoHoras(h: number) {
 export function Tienda({ negocio, productos, tienda, turno }: Props) {
   const clave = `carrito:${negocio.slug}`;
   const [guardado, setGuardado] = useState<Carrito>({});
-  const [paso, setPaso] = useState<"elegir" | "datos">("elegir");
+  // El paso va en la dirección (?paso=datos) para que el botón atrás vuelva al catálogo.
+  const pedidoDatos = useSearchParams().get("paso") === "datos";
   const [medio, setMedio] = useState<MedioPago | null>(tienda.medios.length === 1 ? tienda.medios[0]! : null);
   const { estado, accion, valor, intento } = useFormulario(pedir);
 
@@ -79,9 +82,20 @@ export function Tienda({ negocio, productos, tienda, turno }: Props) {
   const cantidades = new Map(lineas.map((l) => [l.producto.id, l.cantidad]));
   const unidades = lineas.reduce((s, l) => s + l.cantidad, 0);
   const total = lineas.reduce((s, l) => s + l.cantidad * l.producto.precio, 0);
-  const pasoActual = lineas.length ? paso : "elegir";
+  const pasoActual = pedidoDatos && lineas.length ? "datos" : "elegir";
+
+  function urlDePaso(siguiente: "elegir" | "datos") {
+    // Se conservan los demás parámetros (?turno=).
+    const parametros = new URLSearchParams(window.location.search);
+    if (siguiente === "datos") parametros.set("paso", "datos");
+    else parametros.delete("paso");
+    const consulta = parametros.toString();
+    return consulta ? `?${consulta}` : window.location.pathname;
+  }
 
   function cambiar(p: ProductoTienda, cantidad: number) {
+    // Si quedó ?paso=datos con el carrito vacío, agregar algo no tiene que saltar a los datos.
+    if (pedidoDatos && pasoActual === "elegir") window.history.replaceState(null, "", urlDePaso("elegir"));
     const n = Math.max(0, Math.min(cantidad, p.stock, MAX_POR_ITEM));
     setGuardado((prev) => {
       const sig = { ...prev };
@@ -97,7 +111,7 @@ export function Tienda({ negocio, productos, tienda, turno }: Props) {
   }
 
   function irA(siguiente: "elegir" | "datos") {
-    setPaso(siguiente);
+    window.history.pushState(null, "", urlDePaso(siguiente));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -138,8 +152,7 @@ export function Tienda({ negocio, productos, tienda, turno }: Props) {
                       <Boton
                         type="button"
                         variante="secundario"
-                        tamano="sm"
-                        className="rounded-full px-4"
+                        className="rounded-full"
                         disabled={lineas.length >= MAX_ITEMS}
                         onClick={() => cambiar(p, 1)}
                       >
@@ -180,7 +193,7 @@ export function Tienda({ negocio, productos, tienda, turno }: Props) {
       <button
         type="button"
         onClick={() => irA("elegir")}
-        className="mb-3 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-marca-800 transition hover:bg-white"
+        className="mb-3 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-marca-800 transition hover:bg-white"
       >
         <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
           <path d="m15 6-6 6 6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -230,7 +243,7 @@ export function Tienda({ negocio, productos, tienda, turno }: Props) {
             etiqueta="Celular"
             htmlFor="telefono"
             errores={estado.errores?.telefono}
-            ayuda="Con código de área, sin 0 ni 15. Ej: 341 555 1234"
+            ayuda={`Con código de área, sin 0 ni 15. Ej: ${CARACTERISTICA} ${"123456789".slice(0, DIGITOS_NUMERO)}`}
           >
             <Input
               id="telefono"
@@ -324,7 +337,7 @@ function Contador({
   onCambiar: (n: number) => void;
 }) {
   const boton =
-    "grid size-9 place-items-center rounded-full text-marca-800 transition-colors hover:bg-marca-100 disabled:cursor-not-allowed disabled:opacity-40";
+    "grid size-11 place-items-center rounded-full text-marca-800 transition-colors hover:bg-marca-100 disabled:cursor-not-allowed disabled:opacity-40";
   return (
     <div className="flex items-center gap-1 rounded-full bg-marca-50 p-0.5 ring-1 ring-marca-100">
       <button type="button" className={boton} onClick={() => onCambiar(cantidad - 1)} aria-label={`Quitar uno: ${nombre}`}>

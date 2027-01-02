@@ -16,6 +16,9 @@ import type { EstadoAccion } from "@/lib/tipos";
 // y además dentro de las funciones SQL (que no confían en la aplicación).
 
 export type Horario = { inicio: string; fin: string };
+// "ok: false" es que no se pudo consultar, que no es lo mismo que no haber lugar.
+export type RespuestaDias = { ok: true; dias: string[] } | { ok: false };
+export type RespuestaHorarios = { ok: true; horarios: Horario[] } | { ok: false };
 
 export async function consultarDias(entrada: {
   negocio_id: string;
@@ -23,23 +26,24 @@ export async function consultarDias(entrada: {
   profesional_id: string | null;
   desde: string;
   dias: number;
-}): Promise<string[]> {
+}): Promise<RespuestaDias> {
   const datos = esquemaConsultaHorarios
     .omit({ fecha: true })
     .extend({ desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), dias: z.number().int().min(1).max(92) })
     .safeParse(entrada);
-  if (!datos.success) return [];
+  if (!datos.success) return { ok: false };
   const d = datos.data;
-  if (!(await dentroDelLimite("consultar", 240, 600))) return [];
+  if (!(await dentroDelLimite("consultar", 240, 600))) return { ok: false };
 
   const filas = await comoAnonimo((tx) =>
     tx.varios<{ dia: string }>(sql`
       select public.dias_disponibles(${d.negocio_id}, ${d.servicio_id}, ${d.desde}::date, ${d.dias}, ${d.profesional_id}::uuid) as dia`),
   ).catch((e) => {
     console.error("[reserva] dias_disponibles", e);
-    return [];
+    return null;
   });
-  return filas.map((f) => String(f.dia));
+  if (!filas) return { ok: false };
+  return { ok: true, dias: filas.map((f) => String(f.dia)) };
 }
 
 export async function consultarHorarios(entrada: {
@@ -47,19 +51,20 @@ export async function consultarHorarios(entrada: {
   servicio_id: string;
   profesional_id: string | null;
   fecha: string;
-}): Promise<Horario[]> {
+}): Promise<RespuestaHorarios> {
   const datos = esquemaConsultaHorarios.safeParse(entrada);
-  if (!datos.success) return [];
+  if (!datos.success) return { ok: false };
   const d = datos.data;
-  if (!(await dentroDelLimite("consultar", 240, 600))) return [];
+  if (!(await dentroDelLimite("consultar", 240, 600))) return { ok: false };
 
   const libres = await comoAnonimo((tx) =>
     tx.varios<{ inicio: string; fin: string }>(sql`
       select inicio, fin from public.horarios_libres(${d.negocio_id}, ${d.servicio_id}, ${d.fecha}::date, ${d.profesional_id}::uuid)`),
   ).catch((e) => {
     console.error("[reserva] horarios_libres", e);
-    return [];
+    return null;
   });
+  if (!libres) return { ok: false };
 
   // Con "cualquier profesional" puede haber varios en el mismo horario: se ofrece una vez.
   const vistos = new Set<string>();
@@ -70,7 +75,7 @@ export async function consultarHorarios(entrada: {
     vistos.add(clave);
     horarios.push({ inicio: clave, fin: new Date(h.fin).toISOString() });
   }
-  return horarios;
+  return { ok: true, horarios };
 }
 
 export async function reservar(_prev: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
