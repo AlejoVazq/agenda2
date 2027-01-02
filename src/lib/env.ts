@@ -1,8 +1,21 @@
+import { normalizarTelefono } from "@/lib/whatsapp";
+
 // Variables de entorno centralizadas. Las NEXT_PUBLIC_* se exponen al navegador.
+// Next reemplaza las NEXT_PUBLIC_* al compilar solo si se leen así, con el nombre entero.
+const contactoWhatsApp = (process.env.NEXT_PUBLIC_CONTACTO_WHATSAPP ?? "").trim();
+const precioMensual = (process.env.NEXT_PUBLIC_PRECIO_MENSUAL ?? "").trim();
+const demoSlug = (process.env.NEXT_PUBLIC_DEMO_SLUG ?? "").trim();
+
 export const env = {
   siteUrl: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
   /** Mail de contacto que se muestra en la política de privacidad. */
   contactoEmail: process.env.NEXT_PUBLIC_CONTACTO_EMAIL ?? "",
+  /** WhatsApp de contacto que se muestra en la página de inicio ("" si falta o no es válido). */
+  contactoWhatsApp: normalizarTelefono(contactoWhatsApp).length === 10 ? contactoWhatsApp : "",
+  /** Abono por mes en pesos; null si no se muestra. Solo dígitos: "15.000" se leería como 15. */
+  precioMensual: /^[1-9][0-9]*$/.test(precioMensual) ? Number(precioMensual) : null,
+  /** Dirección (slug) del negocio que se muestra como ejemplo ("" si no hay). */
+  demoSlug: /^[a-z0-9-]{3,50}$/.test(demoSlug) ? demoSlug : "",
   /** Conexión de la app (rol agenda2_app). Solo servidor. */
   databaseUrl: process.env.DATABASE_URL ?? "",
 };

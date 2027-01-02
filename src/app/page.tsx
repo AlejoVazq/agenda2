@@ -1,7 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BotonLink, Logo, cx } from "@/components/ui";
+import { env } from "@/lib/env";
+import { formatPrecio } from "@/lib/fechas";
 import { MARCA } from "@/lib/marca";
 import { RUBROS } from "@/lib/tipos";
+import { linkWhatsApp } from "@/lib/whatsapp";
 import { CelularReserva, Notificacion, PanelMaqueta } from "./_inicio/maquetas";
 
 const ICONOS = {
@@ -17,6 +21,8 @@ const ICONOS = {
   celular: "M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
   mas: "M12 5v14M5 12h14",
   flecha: "M5 12h14M13 6l6 6-6 6",
+  estrella: "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
+  bolsa: "M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2",
 };
 
 function Icono({ nombre, className }: { nombre: keyof typeof ICONOS; className?: string }) {
@@ -26,6 +32,19 @@ function Icono({ nombre, className }: { nombre: keyof typeof ICONOS; className?:
     </svg>
   );
 }
+
+export const metadata: Metadata = { title: { absolute: `Turnos online para barberías y peluquerías · ${MARCA.nombre}` } };
+
+const PRECIO = env.precioMensual === null ? null : `${formatPrecio(env.precioMensual)} por mes, precio final`;
+
+const CONTACTOS = [
+  ...(env.contactoWhatsApp
+    ? [{ texto: "WhatsApp", href: linkWhatsApp(env.contactoWhatsApp, `Hola! Quiero saber más de ${MARCA.nombre}.`) }]
+    : []),
+  ...(env.contactoEmail ? [{ texto: env.contactoEmail, href: `mailto:${env.contactoEmail}` }] : []),
+];
+
+const SOPORTE = [env.contactoEmail && "mail", env.contactoWhatsApp && "WhatsApp"].filter(Boolean).join(" y ");
 
 const PASOS = [
   {
@@ -53,15 +72,15 @@ const PREGUNTAS = [
   },
   {
     p: "¿Cómo ayuda con los que no vienen?",
-    r: "Le mandamos un recordatorio por mail al cliente antes del turno. Además, cada mail tiene un límite de turnos futuros y, si alguien acumula inasistencias, solo puede tener un turno a la vez hasta que vos lo habilites.",
+    r: "Le mandamos un recordatorio por mail antes del turno, y desde cada turno podés recordárselo por WhatsApp con el mensaje ya escrito. Si alguien falta 3 veces, solo puede tener un turno reservado online a la vez, hasta que vos le quites el límite.",
   },
   {
     p: "Somos varios atendiendo, ¿sirve?",
-    r: "Sí. Cada profesional tiene sus servicios y horarios, y puede entrar con su propio usuario para ver solo su agenda. Vos ves todo el negocio.",
+    r: "Sí. Cada profesional tiene sus servicios, horarios, precios y duración, y puede entrar con su usuario para ver solo su agenda. Si compartís el local con un socio, cada uno ve sus números por separado.",
   },
   {
     p: "¿Qué pasa cuando terminan los 7 días de prueba?",
-    r: "Seguís con un abono mensual fijo, sin comisiones por turno. Si no seguís, tus datos quedan guardados y podés volver cuando quieras.",
+    r: `Seguís con un abono mensual fijo${PRECIO ? ` de ${PRECIO}` : ""}, sin comisiones por turno. Si no seguís, tus datos quedan guardados y podés volver cuando quieras.`,
   },
   {
     p: "¿Puedo cargar turnos que me piden por teléfono o en persona?",
@@ -117,7 +136,7 @@ export default function Inicio() {
                 <span className="rounded-full bg-tinta px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                   Nuevo
                 </span>
-                Turnos online hechos en Argentina
+                Para barberías y peluquerías
               </p>
               <h1 className="mt-6 animate-aparecer font-display text-[2.75rem] font-bold leading-[1.02] tracking-[-0.035em] retraso-1 sm:text-6xl lg:text-7xl">
                 Tus clientes{" "}
@@ -137,10 +156,10 @@ export default function Inicio() {
                 Vos, a lo tuyo.
               </h1>
               <p className="mt-6 max-w-xl animate-aparecer text-lg leading-relaxed text-zinc-600 retraso-2 sm:text-xl">
-                La agenda online para peluquerías, barberías, uñas y estética. Tu página de reservas abierta las 24 horas,
-                sin llamadas, sin mensajes a deshoras y sin turnos pisados.
+                La agenda online para tu barbería o peluquería, y también para uñas y estética. Tu página de reservas
+                abierta las 24 horas, sin llamadas, sin mensajes a deshoras y sin turnos pisados.
               </p>
-              <div className="mt-9 flex animate-aparecer flex-col gap-3 retraso-3 sm:flex-row sm:items-center">
+              <div className="mt-9 flex animate-aparecer flex-col gap-3 retraso-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <BotonLink href="/registro" tamano="lg" className="group">
                   Probalo 7 días gratis
                   <Icono nombre="flecha" className="size-4 transition-transform group-hover:translate-x-0.5" />
@@ -148,6 +167,11 @@ export default function Inicio() {
                 <BotonLink href="#como-funciona" tamano="lg" variante="secundario">
                   Ver cómo funciona
                 </BotonLink>
+                {env.demoSlug ? (
+                  <BotonLink href={`/n/${env.demoSlug}`} tamano="lg" variante="secundario">
+                    Ver una página de ejemplo
+                  </BotonLink>
+                ) : null}
               </div>
               <ul className="mt-7 flex animate-aparecer flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-600 retraso-4">
                 {["Sin tarjeta para probar", "Lista en minutos", "Sin comisiones por turno"].map((t) => (
@@ -243,7 +267,7 @@ export default function Inicio() {
 
             <div className="relative mt-14 grid gap-4 md:grid-cols-6">
               <Bento className="md:col-span-4" icono="link" titulo="Tu propia página de reservas">
-                <p>Un link con el nombre de tu local, listo para compartir. Se ve perfecto en el celular y carga al instante.</p>
+                <p>Un link con el nombre de tu local, con tu logo, tu foto de portada y tu color. Listo para compartir y cómodo en el celular.</p>
                 <div className="mt-6 flex items-center gap-2 overflow-hidden rounded-2xl bg-white/5 p-2 pl-4 ring-1 ring-white/10">
                   <span className="truncate font-mono text-sm text-white/80">
                     agenda2.tech/n/<span className="text-acento-300">tu-negocio</span>
@@ -255,19 +279,34 @@ export default function Inicio() {
                 <p>Cada horario se bloquea apenas alguien reserva, aunque dos personas lo pidan al mismo tiempo.</p>
               </Bento>
               <Bento className="md:col-span-2" icono="campana" titulo="Recordatorios automáticos">
-                <p>Confirmación y recordatorio por mail para cada turno, sin que tengas que escribirle a nadie.</p>
+                <p>Confirmación y recordatorio por mail de cada reserva online, sin que tengas que escribirle a nadie.</p>
               </Bento>
               <Bento className="md:col-span-2" icono="freno" titulo="Freno a los faltazos">
-                <p>Límite de turnos por cliente y, si alguien falta seguido, solo puede reservar de a uno.</p>
+                <p>Si alguien falta 3 veces, solo puede tener un turno reservado a la vez.</p>
               </Bento>
               <Bento className="md:col-span-2" icono="equipo" titulo="Cada uno, su agenda">
-                <p>Servicios y horarios por profesional. Tu equipo entra con su usuario y ve solo lo suyo.</p>
+                <p>Horarios, precios y duración por profesional. Tu equipo ve solo lo suyo y, con un socio, cada uno tiene sus números.</p>
+              </Bento>
+              <Bento className="md:col-span-2" icono="reloj" titulo="Turnos fijos">
+                <p>Para el que viene siempre el mismo día y hora, todas las semanas o cada dos.</p>
+              </Bento>
+              <Bento className="md:col-span-2" icono="celular" titulo="Color, mechas y urgencias">
+                <p>Lo que preferís charlar antes se pide por WhatsApp. Y podés destacar los turnos de urgencia.</p>
+              </Bento>
+              <Bento className="md:col-span-2" icono="estrella" titulo="Opiniones">
+                <p>Estrellas y comentarios en tu página. Podés responder, ocultar o borrar.</p>
               </Bento>
               <Bento className="md:col-span-3" icono="grafico" titulo="Clientes y números claros">
-                <p>Ficha de cada cliente con su historial, asistencia y notas. Estadísticas y exportación a planilla.</p>
+                <p>Ficha de cada cliente con su historial y notas, estadísticas del local y tu lista de clientes en una planilla.</p>
               </Bento>
               <Bento className="md:col-span-3" icono="calendario" titulo="Agenda de día, semana y mes">
                 <p>Cargá los turnos que te piden por teléfono, movelos, marcá ausencias y vacaciones. Todo en un lugar.</p>
+              </Bento>
+              <Bento className="md:col-span-6" icono="bolsa" titulo="Vendé tus productos">
+                <p>
+                  Ceras, shampoo o lo que vendas: tus clientes los piden desde tu página y pagan con Mercado Pago, por
+                  transferencia o en efectivo en el local.
+                </p>
               </Bento>
             </div>
           </div>
@@ -281,7 +320,7 @@ export default function Inicio() {
                 alineado="izquierda"
                 etiqueta="Tu panel"
                 titulo="Abrís el celular y sabés cómo viene el día"
-                texto="Turnos de hoy, los próximos, quién atiende a quién y cuánto se movió la semana. Desde la compu o desde el teléfono, entre cliente y cliente."
+                texto="Los turnos de hoy, los que vienen y quién atiende a quién. Desde la compu o desde el teléfono, entre cliente y cliente."
               />
               <ul className="mt-8 space-y-3">
                 {[
@@ -342,7 +381,7 @@ export default function Inicio() {
                   <p className="mt-3 font-display text-6xl font-bold tracking-tight">7 días</p>
                   <p className="mt-1 text-lg text-white/80">gratis, con todas las funciones.</p>
                   <p className="mt-6 text-sm text-white/70">
-                    Después, un abono mensual fijo. Sin tarjeta para probar y sin permanencia.
+                    Después, {PRECIO ?? "un abono mensual fijo"}. Sin tarjeta para probar y sin permanencia.
                   </p>
                   <BotonLink href="/registro" tamano="lg" variante="secundario" className="mt-8 w-full border-0">
                     Crear mi agenda
@@ -351,14 +390,16 @@ export default function Inicio() {
               </div>
               <ul className="space-y-3.5 p-8">
                 {[
-                  "Página de reservas con tu nombre",
+                  "Página de reservas con tu logo y tu color",
                   "Turnos ilimitados",
                   "Todos tus profesionales",
+                  "Turnos fijos",
                   "Recordatorios por mail",
-                  "Límites contra los faltazos",
+                  "Freno a los faltazos",
+                  "Tienda de productos y opiniones",
                   "Clientes, historial y estadísticas",
                   "Google Calendar (opcional)",
-                  "Soporte por mail, en castellano",
+                  ...(SOPORTE ? [`Soporte por ${SOPORTE}, en castellano`] : []),
                 ].map((t) => (
                   <li key={t} className="flex items-center gap-3 text-zinc-700">
                     <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700">
@@ -379,7 +420,13 @@ export default function Inicio() {
               alineado="izquierda"
               etiqueta="Preguntas"
               titulo="Lo que nos preguntan siempre"
-              texto="¿Te quedó otra duda? Escribinos y te respondemos nosotros, no un robot."
+              texto={
+                CONTACTOS.length ? (
+                  <>
+                    ¿Te quedó otra duda? Escribinos: <Contactos separador=" o " /> y te respondemos nosotros, no un robot.
+                  </>
+                ) : undefined
+              }
             />
             <div className="divide-y divide-zinc-200/80 border-y border-zinc-200/80">
               {PREGUNTAS.map((q) => (
@@ -434,6 +481,11 @@ export default function Inicio() {
             <Link href="/registro" className="hover:text-tinta">
               Crear cuenta
             </Link>
+            {CONTACTOS.map((c) => (
+              <a key={c.href} href={c.href} className="hover:text-tinta">
+                {c.texto}
+              </a>
+            ))}
             <Link href="/privacidad" className="hover:text-tinta">
               Privacidad
             </Link>
@@ -448,6 +500,17 @@ export default function Inicio() {
   );
 }
 
+function Contactos({ separador }: { separador: string }) {
+  return CONTACTOS.map((c, i) => (
+    <span key={c.href}>
+      {i > 0 ? separador : null}
+      <a href={c.href} className="font-medium text-marca-700 underline underline-offset-2">
+        {c.texto}
+      </a>
+    </span>
+  ));
+}
+
 function Encabezado({
   etiqueta,
   titulo,
@@ -457,7 +520,7 @@ function Encabezado({
 }: {
   etiqueta: string;
   titulo: string;
-  texto?: string;
+  texto?: React.ReactNode;
   oscuro?: boolean;
   alineado?: "centro" | "izquierda";
 }) {

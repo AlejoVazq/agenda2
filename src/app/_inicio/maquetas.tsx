@@ -176,7 +176,7 @@ export function PanelMaqueta({ className }: { className?: string }) {
         </div>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-1">
           <Numero valor="38" texto="turnos esta semana" />
-          <Numero valor="92%" texto="asistencia" tono="verde" />
+          <Numero valor="6" texto="turnos mañana" tono="verde" />
           <Numero valor="11" texto="clientes nuevos" tono="acento" />
         </div>
       </div>

@@ -53,6 +53,17 @@ export function FormularioRegistro() {
       <BotonEnviar className="w-full" tamano="lg" pendiente="Creando cuenta…">
         Crear cuenta y probar 7 días
       </BotonEnviar>
+      <p className="text-center text-xs text-zinc-500">
+        Al crear tu cuenta aceptás los{" "}
+        <Link href="/terminos" target="_blank" className="font-medium text-marca-700 underline underline-offset-2">
+          Términos
+        </Link>{" "}
+        y la{" "}
+        <Link href="/privacidad" target="_blank" className="font-medium text-marca-700 underline underline-offset-2">
+          Política de privacidad
+        </Link>
+        .
+      </p>
     </form>
   );
 }

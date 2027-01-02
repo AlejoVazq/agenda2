@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/ui";
+
+export const metadata: Metadata = { manifest: "/panel.webmanifest" };
 
 const PUNTOS = [
   "Tu página de reservas abierta las 24 horas",

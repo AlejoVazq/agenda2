@@ -3,16 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cx, Logo } from "@/components/ui";
 import { estiloTema } from "@/lib/apariencia";
+import { env } from "@/lib/env";
 import { fechaLocalISO } from "@/lib/fechas";
 import { urlLogo, versionLogo } from "@/lib/logo";
 import { aparienciaNegocio, urlPortada } from "@/lib/portada";
 import { productosPublicos, tiendaPublica } from "@/lib/productos";
-import { getNegocioPublico, linkWhatsApp } from "@/lib/publico";
+import { getNegocioPublico, linkWhatsApp, type NegocioPublico } from "@/lib/publico";
 import { resenasPublicas, resumenResenas } from "@/lib/resenas";
 import { Estrellas } from "@/components/estrellas";
 import { formatPromedio, ListaOpiniones, ResumenOpiniones, textoCantidad } from "@/components/opiniones";
 import { RUBROS, type Rubro } from "@/lib/tipos";
 import { IconoWhatsApp } from "@/components/icono-whatsapp";
+import { normalizarTelefono } from "@/lib/whatsapp";
 import { OpinarSinTurno } from "./opinar";
 import { ProductosDestacados } from "./productos-destacados";
 import { Reserva } from "./reserva";
@@ -24,7 +26,33 @@ export async function generateMetadata({ params }: PageProps<"/n/[slug]">): Prom
   return {
     title: `Reservá tu turno en ${negocio.nombre}`,
     description: negocio.descripcion ?? `Turnos online en ${negocio.nombre}.`,
+    alternates: { canonical: `/n/${negocio.slug}` },
   };
+}
+
+// schema.org no tiene un tipo propio para barberías: van como peluquería (HairSalon).
+const TIPOS_SCHEMA: Partial<Record<Rubro, string>> = {
+  peluqueria_masculina: "HairSalon",
+  peluqueria_femenina: "HairSalon",
+  barberia: "HairSalon",
+  unas: "NailSalon",
+};
+
+/** Datos estructurados para buscadores (JSON-LD), listos para meter en un <script>. */
+function datosEstructurados(negocio: NegocioPublico, imagen: string | null) {
+  const url = `${env.siteUrl}/n/${negocio.slug}`;
+  const telefono = negocio.telefono ? normalizarTelefono(negocio.telefono) : "";
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": TIPOS_SCHEMA[negocio.rubro as Rubro] ?? "BeautySalon",
+    name: negocio.nombre,
+    url,
+    address: negocio.direccion ?? undefined,
+    telephone: telefono ? (telefono.length === 10 ? `+54${telefono}` : `+${telefono}`) : undefined,
+    image: imagen ? `${env.siteUrl}${imagen}` : undefined,
+    potentialAction: negocio.reservas_habilitadas ? { "@type": "ReserveAction", target: url } : undefined,
+    // Sin "<" el texto que carga el negocio no puede cerrar el <script>.
+  }).replace(/</g, "\\u003c");
 }
 
 export default async function PaginaNegocio({ params }: PageProps<"/n/[slug]">) {
@@ -52,6 +80,7 @@ export default async function PaginaNegocio({ params }: PageProps<"/n/[slug]">) 
 
   return (
     <div className={cx("min-h-dvh bg-fondo", tema && "tema-negocio")} style={tema}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: datosEstructurados(negocio, portada ?? logo) }} />
       <header
         className={cx(
           "relative overflow-hidden text-white",
