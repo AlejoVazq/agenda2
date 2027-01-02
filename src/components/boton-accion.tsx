@@ -3,6 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Aviso, Boton } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import type { EstadoAccion } from "@/lib/tipos";
 
 /**
@@ -34,7 +35,7 @@ export function BotonAccion({
 
   function ejecutar() {
     iniciar(async () => {
-      const r = await accion();
+      const r = await accion().catch(errorDeConexion);
       setResultado(r);
       setConfirmando(false);
       router.refresh();

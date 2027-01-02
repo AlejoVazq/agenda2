@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import type { ComponentProps } from "react";
 import { clasesBoton, Aviso } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import type { EstadoAccion } from "@/lib/tipos";
 
 type EstadoConValores = EstadoAccion & { valores?: Record<string, string>; intento?: number };
@@ -18,7 +19,7 @@ export function useFormulario<E extends EstadoAccion>(accion: (prev: E, formData
   type Estado = E & EstadoConValores;
   const [estado, despachar] = useActionState<Estado, FormData>(
     async (prev: Awaited<Estado>, formData: FormData) => {
-      const resultado = await accion(prev, formData);
+      const resultado = await accion(prev, formData).catch((e) => errorDeConexion(e) as E);
       const intento = (prev.intento ?? 0) + 1;
       if (resultado.ok) return { ...resultado, intento } as Estado;
       const valores: Record<string, string> = {};
