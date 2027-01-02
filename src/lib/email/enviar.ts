@@ -1,6 +1,26 @@
 import "server-only";
+import { MARCA } from "@/lib/marca";
 
-export type Email = { para: string; asunto: string; html: string; texto: string; responderA?: string | null };
+export type Email = {
+  para: string;
+  asunto: string;
+  html: string;
+  texto: string;
+  responderA?: string | null;
+  /** En los mails al cliente, el nombre del negocio: se lee "Negocio (Agenda2)". */
+  nombreRemitente?: string;
+};
+
+/** Cambia solo el nombre a mostrar: la dirección es siempre la de EMAIL_FROM. */
+function armarRemitente(remitente: string, nombre?: string) {
+  if (!nombre) return remitente;
+  const direccion = (/<([^<>\s]+@[^<>\s]+)>\s*$/.exec(remitente) ?? /^\s*([^<>\s"]+@[^<>\s"]+)\s*$/.exec(remitente))?.[1];
+  // Lo escribe el usuario: sin nada que pueda romper el encabezado o colar otra dirección.
+  const limpio = nombre.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}"<>\\]/gu, " ").replace(/\s+/g, " ").trim();
+  const corto = Array.from(limpio).slice(0, 60).join("").trim();
+  if (!direccion || !corto) return remitente;
+  return `"${corto} (${MARCA.nombre})" <${direccion}>`;
+}
 
 /**
  * Envía un mail con Resend (API HTTP, sin SDK). Si RESEND_API_KEY no está
@@ -25,7 +45,7 @@ export async function enviarEmail(email: Email): Promise<{ ok: boolean; omitido?
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: remitente,
+        from: armarRemitente(remitente, email.nombreRemitente),
         to: [email.para],
         subject: email.asunto,
         html: email.html,

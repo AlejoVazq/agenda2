@@ -209,8 +209,8 @@ src/
   5. Cada negocio activa los avisos en Panel → Integraciones.
 
 ### Suscripciones y panel de la plataforma (`/admin`)
-- Cada negocio nuevo tiene **7 días de prueba**. Después paga un plan mensual, que el admin registra a mano en `/admin` (monto, medio, meses). Si no paga: 5 días de gracia con aviso y después el panel queda en **solo lectura** y la página deja de tomar reservas (los turnos ya reservados siguen). El admin también puede suspender, reactivar y extender la prueba.
-- El dueño ve un aviso en el panel (días de prueba que le quedan, vencimiento, bloqueo) y le llegan mails 3 días antes, al vencer y al bloquearse.
+- Cada negocio nuevo tiene **7 días de prueba**. Después paga un plan mensual, que el admin registra a mano en `/admin` (monto, medio, meses). Si no paga, al vencer empiezan 5 días de gracia: el panel queda en **solo lectura**, pero la página **sigue tomando reservas**. Pasados esos días la cuenta se apaga: no se entra al panel y la página no toma reservas (los turnos ya reservados siguen y los datos quedan guardados). El admin también puede dar de baja, reactivar y extender o terminar la prueba.
+- El dueño ve un aviso en el panel (días de prueba que le quedan, vencimiento, bloqueo) y le llegan mails antes de vencer (4 días antes en el plan, 2 en la prueba), al vencer y al apagarse.
 - `/admin`: negocios con filtros y búsqueda; detalle con pagos, configuración en solo lectura (para ayudarlos), contacto, notas internas e historial de todo lo que hizo el admin. No muestra clientes ni lo que factura cada negocio.
 - Se entra con contraseña **y** el código de una app autenticadora (Google Authenticator, etc.).
 - Probar: entrar como `admin@turnos.test`, configurar el segundo factor, registrar un pago a "Peluquería Caballeros", suspenderla y ver `/n/peluqueria-caballeros` y el panel de `barbero@turnos.test`.

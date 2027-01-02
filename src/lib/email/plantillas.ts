@@ -4,6 +4,7 @@ import { formatFechaHora, formatFechaLarga, formatHora, formatPrecio } from "@/l
 import { MARCA } from "@/lib/marca";
 import { DIAS_GRACIA } from "@/lib/suscripcion";
 import type { Email } from "./enviar";
+import { linkWhatsApp } from "@/lib/whatsapp";
 
 export type DatosTurnoEmail = {
   token: string;
@@ -44,6 +45,10 @@ function plantilla({ titulo, intro, d, boton }: { titulo: string; intro: string;
       ? `Podés cancelar online hasta ${d.cancelacion_min_horas} ${d.cancelacion_min_horas === 1 ? "hora" : "horas"} antes del turno.`
       : "Podés cancelar online hasta el momento del turno.";
 
+  const whatsapp = d.negocio.telefono
+    ? linkWhatsApp(d.negocio.telefono, `Hola, soy ${d.cliente}. Te escribo por mi turno del ${formatFechaHora(d.inicio, tz)}.`)
+    : null;
+
   const html = `<!doctype html>
 <html lang="es"><body style="margin:0;background:#f3eee4;font-family:Arial,Helvetica,sans-serif;color:#14231c">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px">
@@ -61,8 +66,13 @@ function plantilla({ titulo, intro, d, boton }: { titulo: string; intro: string;
               )
               .join("")}
           </table>
-          <p style="margin:24px 0 8px"><a href="${link}" style="display:inline-block;background:#1f4d3a;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px">${escapar(boton)}</a></p>
-          <p style="margin:12px 0 0;font-size:12px;color:#776f63">${escapar(politica)}</p>
+          <p style="margin:24px 0 8px"><a href="${escapar(link)}" style="display:inline-block;background:#1f4d3a;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px">${escapar(boton)}</a></p>
+          <p style="margin:12px 0 0;font-size:12px;color:#776f63">${escapar(politica)}</p>${
+            whatsapp
+              ? `
+          <p style="margin:16px 0 0;font-size:14px;color:#5a544b">¿Necesitás avisar algo? <a href="${escapar(whatsapp)}" style="color:#1f4d3a;font-weight:bold">Escribile a ${escapar(d.negocio.nombre)} por WhatsApp</a>.</p>`
+              : ""
+          }
         </td></tr>
       </table>
       <p style="font-size:11px;color:#a59d94;margin-top:16px">Turnos online con ${escapar(MARCA.nombre)}</p>
@@ -78,6 +88,7 @@ function plantilla({ titulo, intro, d, boton }: { titulo: string; intro: string;
     "",
     `${d.estado === "cancelado" ? "Ver tu turno" : "Ver o cancelar tu turno"}: ${link}`,
     politica,
+    ...(whatsapp ? ["", `¿Necesitás avisar algo? Escribile a ${d.negocio.nombre} por WhatsApp: ${whatsapp}`] : []),
   ].join("\n");
 
   return { html, texto };
@@ -95,7 +106,8 @@ export function emailConfirmacion(para: string, d: DatosTurnoEmail): Email {
   });
   return {
     para,
-    asunto: `${pendiente ? "Reserva recibida" : "Turno confirmado"}: ${formatFechaHora(d.inicio, d.negocio.zona_horaria)}`,
+    nombreRemitente: d.negocio.nombre,
+    asunto: `${pendiente ? "Reserva recibida" : "Turno confirmado"} en ${d.negocio.nombre}: ${formatFechaHora(d.inicio, d.negocio.zona_horaria)}`,
     html,
     texto,
   };
@@ -104,24 +116,21 @@ export function emailConfirmacion(para: string, d: DatosTurnoEmail): Email {
 export function emailCambioPorNegocio(para: string, d: DatosTurnoEmail, tipo: "cancelado" | "reprogramado" | "confirmado"): Email {
   const nombre = d.cliente.split(" ")[0];
   const { html, texto } = plantilla({
-    titulo: tipo === "cancelado" ? "Tu turno fue cancelado" : tipo === "confirmado" ? "Tu turno está confirmado" : "Tu turno cambió de horario",
+    titulo: tipo === "cancelado" ? "Tu turno fue cancelado" : tipo === "confirmado" ? "Tu turno está confirmado" : "Tu turno cambió",
     intro:
       tipo === "cancelado"
         ? `Hola ${nombre}, ${d.negocio.nombre} canceló tu turno. Podés reservar otro cuando quieras.`
         : tipo === "confirmado"
           ? `Hola ${nombre}, ${d.negocio.nombre} confirmó tu turno. Te esperamos.`
-          : `Hola ${nombre}, ${d.negocio.nombre} movió tu turno. Estos son los nuevos datos:`,
+          : `Hola ${nombre}, ${d.negocio.nombre} cambió tu turno. Así quedó:`,
     d,
     boton: tipo === "cancelado" ? "Ver detalle" : "Ver mi turno",
   });
+  const encabezado = { cancelado: "Turno cancelado", confirmado: "Turno confirmado", reprogramado: "Cambió tu turno" }[tipo];
   return {
     para,
-    asunto:
-      tipo === "cancelado"
-        ? `Turno cancelado: ${d.servicio} en ${d.negocio.nombre}`
-        : tipo === "confirmado"
-          ? `Turno confirmado: ${formatFechaHora(d.inicio, d.negocio.zona_horaria)} en ${d.negocio.nombre}`
-          : `Nuevo horario: ${formatFechaHora(d.inicio, d.negocio.zona_horaria)} en ${d.negocio.nombre}`,
+    nombreRemitente: d.negocio.nombre,
+    asunto: `${encabezado} en ${d.negocio.nombre}: ${formatFechaHora(d.inicio, d.negocio.zona_horaria)}`,
     html,
     texto,
   };
@@ -165,7 +174,7 @@ export function emailNuevaReserva(
       .map(([k, v]) => `<tr><td style="padding:6px 0;color:#776f63;width:80px">${escapar(k)}</td><td style="padding:6px 0;font-weight:bold">${escapar(v)}</td></tr>`)
       .join("")}</table>${nota ? `
     <p style="margin:16px 0 0;font-size:14px;color:#776f63">${escapar(nota)}</p>` : ""}
-    <p style="margin:20px 0 0"><a href="${link}" style="display:inline-block;background:#1f4d3a;color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:12px">Ver en el panel</a></p>
+    <p style="margin:20px 0 0"><a href="${escapar(link)}" style="display:inline-block;background:#1f4d3a;color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:12px">Ver en el panel</a></p>
   </div></body></html>`;
   return {
     para,
@@ -176,15 +185,18 @@ export function emailNuevaReserva(
 }
 
 export function emailRecordatorio(para: string, d: DatosTurnoEmail): Email {
+  const aTiempo = Date.now() <= new Date(d.inicio).getTime() - d.cancelacion_min_horas * 3_600_000;
+  const aviso = aTiempo ? "cancelalo con tiempo desde el botón" : "avisale al negocio";
   const { html, texto } = plantilla({
     titulo: "Te recordamos tu turno",
-    intro: `Hola ${d.cliente.split(" ")[0]}, te esperamos. Si no podés venir, cancelalo así otra persona puede usar el horario.`,
+    intro: `Hola ${d.cliente.split(" ")[0]}, te esperamos. Si no podés venir, ${aviso}: ese horario lo puede usar otra persona.`,
     d,
-    boton: "Ver o cancelar mi turno",
+    boton: aTiempo ? "Ver o cancelar mi turno" : "Ver mi turno",
   });
   return {
     para,
-    asunto: `Recordatorio: ${d.servicio} en ${d.negocio.nombre}, ${formatFechaHora(d.inicio, d.negocio.zona_horaria)}`,
+    nombreRemitente: d.negocio.nombre,
+    asunto: `Recordatorio: tu turno en ${d.negocio.nombre}, ${formatFechaHora(d.inicio, d.negocio.zona_horaria)}`,
     html,
     texto,
   };
@@ -200,7 +212,7 @@ export function emailPedidoResena(
   const titulo = `¿Cómo te fue en ${d.negocio}?`;
   const intro = `Hola${nombre ? ` ${nombre}` : ""}, gracias por venir. ¿Nos contás cómo te fue con ${d.profesional} (${d.servicio})? Te lleva menos de un minuto y ayuda a otros clientes.`;
   const estrellas = [1, 2, 3, 4, 5]
-    .map((n) => `<a href="${link}" style="text-decoration:none;font-size:30px;color:#f5b301;padding:0 2px" aria-label="${n}">★</a>`)
+    .map((n) => `<a href="${escapar(link)}" style="text-decoration:none;font-size:30px;color:#f5b301;padding:0 2px" aria-label="${n}">★</a>`)
     .join("");
   const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f3eee4;font-family:Arial,Helvetica,sans-serif;color:#14231c">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
@@ -209,14 +221,14 @@ export function emailPedidoResena(
       <h1 style="margin:6px 0 8px;font-size:22px">${escapar(titulo)}</h1>
       <p style="margin:0 0 16px;font-size:15px;color:#5a544b">${escapar(intro)}</p>
       <p style="margin:0 0 16px">${estrellas}</p>
-      <p style="margin:0 0 8px"><a href="${link}" style="display:inline-block;background:#1f4d3a;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px">Dejar mi opinión</a></p>
+      <p style="margin:0 0 8px"><a href="${escapar(link)}" style="display:inline-block;background:#1f4d3a;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px">Dejar mi opinión</a></p>
       <p style="margin:16px 0 0;font-size:12px;color:#776f63">Se publica con tu nombre y la inicial del apellido. Podés opinar hasta 60 días después del turno.</p>
     </td></tr></table>
     <p style="font-size:11px;color:#a59d94;margin-top:16px">Turnos online con ${escapar(MARCA.nombre)}</p>
   </td></tr></table>
 </body></html>`;
   const texto = [`${d.negocio} — ${titulo}`, intro, "", `Dejar mi opinión: ${link}`].join("\n");
-  return { para, asunto: titulo, html, texto };
+  return { para, nombreRemitente: d.negocio, asunto: titulo, html, texto };
 }
 
 /** Mail simple con un botón: verificación de cuenta y recuperación de contraseña. */
@@ -390,7 +402,7 @@ function plantillaPedido({
               .join("")}
           </table>
           ${parrafos.map((p) => `<p style="margin:16px 0 0;font-size:14px;color:#5a544b">${escapar(p)}</p>`).join("")}
-          <p style="margin:24px 0 8px"><a href="${link}" style="display:inline-block;background:#1f4d3a;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px">${escapar(boton)}</a></p>
+          <p style="margin:24px 0 8px"><a href="${escapar(link)}" style="display:inline-block;background:#1f4d3a;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:12px">${escapar(boton)}</a></p>
           <p style="margin:12px 0 0;font-size:12px;color:#776f63">${escapar(pie)}</p>
         </td></tr>
       </table>
@@ -456,7 +468,7 @@ export function emailPedidoCliente(para: string, d: DatosPedidoEmail): Email {
     link: `${env.siteUrl}/p/${d.token}`,
     pie: "Los productos se retiran en el local.",
   });
-  return { para, asunto: `Pedido #${d.numero} en ${d.negocio.nombre}`, html, texto };
+  return { para, nombreRemitente: d.negocio.nombre, asunto: `Pedido #${d.numero} en ${d.negocio.nombre}`, html, texto };
 }
 
 /** A los dueños: entró un pedido (transferencia o efectivo; los de Mercado Pago avisan al pagarse). */
@@ -501,7 +513,7 @@ export function emailPagoPedido(para: string, d: DatosPedidoEmail, destino: "cli
       link: `${env.siteUrl}/p/${d.token}`,
       pie: "Los productos se retiran en el local.",
     });
-    return { para, asunto: `Pago confirmado: pedido #${d.numero} en ${d.negocio.nombre}`, html, texto };
+    return { para, nombreRemitente: d.negocio.nombre, asunto: `Pago confirmado: pedido #${d.numero} en ${d.negocio.nombre}`, html, texto };
   }
   const filas: [string, string][] = [
     ["Cliente", d.cliente],
@@ -539,7 +551,7 @@ export function emailPedidoCancelado(para: string, d: DatosPedidoEmail, pagado: 
     link: `${env.siteUrl}/p/${d.token}`,
     pie: "Si querés, podés hacer un pedido nuevo desde su página.",
   });
-  return { para, asunto: `Pedido #${d.numero} cancelado en ${d.negocio.nombre}`, html, texto };
+  return { para, nombreRemitente: d.negocio.nombre, asunto: `Pedido #${d.numero} cancelado en ${d.negocio.nombre}`, html, texto };
 }
 
 export type AvisoPedidoDueno = "duplicado" | "reembolsar" | "cancelado_cliente";
