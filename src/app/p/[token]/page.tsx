@@ -174,7 +174,7 @@ export default async function PaginaPedido({ params, searchParams }: PageProps<"
                 <p className="mt-1 font-display text-2xl font-bold leading-tight">Pedido #{pedido.numero}</p>
               </div>
               <Insignia color={COLOR_ESTADO[pedido.estado]}>
-                {confirmandoPago ? "Confirmando pago" : ESTADOS_PEDIDO[pedido.estado]}
+                {confirmandoPago ? "Confirmando" : ESTADOS_PEDIDO[pedido.estado]}
               </Insignia>
             </div>
             <div className="relative mt-5 flex items-end gap-3">
