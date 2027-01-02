@@ -1,16 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSesionPanel } from "@/lib/auth";
 import { comoUsuario, sql } from "@/lib/db";
+import { armarCsv } from "@/lib/planilla";
 import { estaApagado } from "@/lib/suscripcion";
 
 // Exporta la lista de clientes del negocio en CSV (para Excel / Google Sheets).
-
-function celda(valor: unknown) {
-  let texto = valor === null || valor === undefined ? "" : String(valor);
-  // Evita que una planilla interprete el contenido como fórmula.
-  if (/^[=+\-@\t\r]/.test(texto)) texto = `'${texto}`;
-  return /[";\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
-}
 
 export async function GET() {
   const sesion = await getSesionPanel();
@@ -46,12 +40,7 @@ export async function GET() {
     fecha(c.created_at),
   ]);
 
-  // Separador ";" y BOM: así Excel en español lo abre bien.
-  const csv =
-    "﻿" +
-    [["Nombre", "Celular", "Email", "Notas", "Turnos", "Último turno", "Cliente desde"], ...filas]
-      .map((fila) => fila.map(celda).join(";"))
-      .join("\r\n");
+  const csv = armarCsv(["Nombre", "Celular", "Email", "Notas", "Turnos", "Último turno", "Cliente desde"], filas);
 
   return new Response(csv, {
     headers: {

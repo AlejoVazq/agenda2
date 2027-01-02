@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ConPlataOculta, OjitoPlata, Plata } from "@/components/plata";
-import { cx, EncabezadoPagina, Tarjeta, Vacio } from "@/components/ui";
+import { clasesBoton, cx, EncabezadoPagina, Tarjeta, Vacio } from "@/components/ui";
 import { requerirDueno } from "@/lib/auth";
 import { fechaLocalISO, formatPrecio, localADate, sumarDias } from "@/lib/fechas";
 import { comoUsuario, sql } from "@/lib/db";
@@ -105,6 +105,13 @@ export default async function PaginaEstadisticas({ searchParams }: PageProps<"/p
       periodo: cambios.periodo ?? periodo,
       profesional: cambios.profesional ?? profesional?.id ?? "todos",
     })}`;
+
+  // `hasta` queda afuera del período; la planilla pide el último día incluido.
+  const descarga = `/panel/turnos/exportar?${new URLSearchParams({
+    desde: fechaLocalISO(desde, negocio.zona_horaria),
+    hasta: sumarDias(fechaLocalISO(hasta, negocio.zona_horaria), -1),
+    ...(profesional ? { profesional: profesional.id } : {}),
+  })}`;
 
   const tasaCancelacion = e && e.total ? Math.round((e.cancelados / e.total) * 100) : 0;
   const porcentajeOnline = e && e.activos ? Math.round((e.online / e.activos) * 100) : 0;
@@ -222,6 +229,9 @@ export default async function PaginaEstadisticas({ searchParams }: PageProps<"/p
               </Tarjeta>
             )}
           </div>
+          <a href={descarga} download className={clasesBoton("secundario", "sm")}>
+            Descargar los turnos de este período
+          </a>
         </>
       )}
     </div>
