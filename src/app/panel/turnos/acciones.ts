@@ -14,9 +14,12 @@ import type { EstadoAccion, EstadoTurno } from "@/lib/tipos";
 const esquemaReprogramar = z.object({
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
   hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida"),
+  /** Solo lo manda el dueño cuando puede elegir. */
+  profesional_id: z.uuid("Elegí un profesional").optional(),
+  avisar: z.preprocess((v) => v === "on", z.boolean()),
 });
 
-/** Cambia día y hora de un turno manteniendo su duración. */
+/** Cambia día, hora o profesional de un turno manteniendo su duración y su precio. */
 export async function reprogramarTurno(id: string, _prev: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
   const sesion = await sesionParaAccion();
   if (!sesion) return { error: "No tenés permiso." };
@@ -25,20 +28,33 @@ export async function reprogramarTurno(id: string, _prev: EstadoAccion, formData
   const datos = esquemaReprogramar.safeParse(datosDeForm(formData));
   if (!datos.success) return { errores: erroresDeCampo(datos.error) };
   const inicio = localADate(datos.data.fecha, datos.data.hora, sesion.negocio.zona_horaria);
+  const { profesional_id, avisar } = datos.data;
+  if (profesional_id && !sesion.esDueno) return { error: "Solo el dueño puede pasar un turno a otro profesional." };
+  let cambio = false;
 
   try {
     // RLS: un empleado solo modifica turnos de su agenda.
     const r = await comoUsuario(sesion.userId, async (tx) => {
-      const turno = await tx.uno<{ estado: EstadoTurno }>(sql`select estado from public.turnos where id = ${id} for update`);
+      const turno = await tx.uno<{ estado: EstadoTurno; inicio: string; profesional_id: string }>(sql`
+        select estado, inicio, profesional_id from public.turnos where id = ${id} for update`);
       if (!turno) return "No se encontró el turno.";
       if (turno.estado !== "pendiente" && turno.estado !== "confirmado") {
         return "Solo se pueden reprogramar turnos pendientes o confirmados.";
       }
+      const otro = profesional_id && profesional_id !== turno.profesional_id ? profesional_id : null;
+      if (otro) {
+        const visible = await tx.uno(sql`
+          select 1 from public.profesionales
+          where id = ${otro} and negocio_id = ${sesion.negocio.id} and public.ve_agenda(negocio_id, id)`);
+        if (!visible) return "No podés pasar el turno a ese profesional.";
+      }
+      cambio = otro !== null || new Date(turno.inicio).getTime() !== inicio.getTime();
       // La duración se mantiene: fin = inicio nuevo + (fin - inicio).
       const n = await tx.ejecutar(sql`
         update public.turnos
         set inicio = ${inicio.toISOString()}::timestamptz,
             fin = ${inicio.toISOString()}::timestamptz + (fin - inicio)
+            ${otro ? sql`, profesional_id = ${otro}` : sql``}
         where id = ${id}`);
       return n ? null : "No tenés permiso para modificar este turno.";
     });
@@ -47,7 +63,7 @@ export async function reprogramarTurno(id: string, _prev: EstadoAccion, formData
     return { error: mensajeDeError(e) };
   }
 
-  notificarCambioTurno(id, "reprogramado");
+  if (avisar && cambio) notificarCambioTurno(id, "reprogramado");
   sincronizarGoogleDespues(id);
   revalidatePath(`/panel/turnos/${id}`);
   return { ok: true, mensaje: "Turno reprogramado." };

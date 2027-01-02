@@ -2,8 +2,9 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BotonEnviar, MensajeAccion } from "@/components/formularios";
-import { Aviso, Boton, Campo, Input, Textarea } from "@/components/ui";
+import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
+import { Aviso, Boton, Campo, Casilla, Input, Select, Textarea } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import type { EstadoAccion, EstadoTurno } from "@/lib/tipos";
 import { cambiarEstadoTurno } from "../agenda/acciones";
 import { guardarNotas, reprogramarTurno } from "./acciones";
@@ -16,7 +17,7 @@ export function AccionesEstado({ id, estado, yaEmpezo }: { id: string; estado: E
 
   function cambiar(nuevo: EstadoTurno) {
     iniciar(async () => {
-      const r = await cambiarEstadoTurno({ id, estado: nuevo });
+      const r = await cambiarEstadoTurno({ id, estado: nuevo }).catch(errorDeConexion);
       setResultado(r);
       setConfirmarCancelacion(false);
       if (!r.error) router.refresh();
@@ -77,19 +78,46 @@ export function AccionesEstado({ id, estado, yaEmpezo }: { id: string; estado: E
   );
 }
 
-export function FormularioReprogramar({ id, fecha, hora }: { id: string; fecha: string; hora: string }) {
-  const [estado, accion] = useActionState(reprogramarTurno.bind(null, id), {});
+export function FormularioReprogramar({
+  id,
+  fecha,
+  hora,
+  profesionalId,
+  profesionales,
+  puedeAvisar,
+}: {
+  id: string;
+  fecha: string;
+  hora: string;
+  profesionalId: string;
+  /** A quiénes se les puede pasar el turno; con uno solo no se pregunta. */
+  profesionales: { id: string; nombre: string }[];
+  puedeAvisar: boolean;
+}) {
+  const { estado, accion, valor, marcado, intento } = useFormulario(reprogramarTurno.bind(null, id));
   return (
-    <form action={accion} className="space-y-3" noValidate>
+    <form key={intento} action={accion} className="space-y-3" noValidate>
       <MensajeAccion estado={estado} />
       <div className="grid grid-cols-2 gap-3">
         <Campo etiqueta="Nuevo día" htmlFor="r-fecha" errores={estado.errores?.fecha}>
-          <Input id="r-fecha" name="fecha" type="date" defaultValue={fecha} required />
+          <Input id="r-fecha" name="fecha" type="date" defaultValue={valor("fecha", fecha)} required />
         </Campo>
         <Campo etiqueta="Nueva hora" htmlFor="r-hora" errores={estado.errores?.hora}>
-          <Input id="r-hora" name="hora" type="time" step={300} defaultValue={hora} required />
+          <Input id="r-hora" name="hora" type="time" step={300} defaultValue={valor("hora", hora)} required />
         </Campo>
       </div>
+      {profesionales.length > 1 ? (
+        <Campo etiqueta="Profesional" htmlFor="r-prof" errores={estado.errores?.profesional_id}>
+          <Select id="r-prof" name="profesional_id" defaultValue={valor("profesional_id", profesionalId)}>
+            {profesionales.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nombre}
+              </option>
+            ))}
+          </Select>
+        </Campo>
+      ) : null}
+      {puedeAvisar ? <Casilla etiqueta="Avisarle por mail" name="avisar" defaultChecked={marcado("avisar", true)} /> : null}
       <BotonEnviar variante="secundario">Reprogramar</BotonEnviar>
     </form>
   );

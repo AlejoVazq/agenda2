@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
-import { Campo, Input, Select, Textarea } from "@/components/ui";
+import { Campo, cx, Input, Select, Textarea } from "@/components/ui";
 import { formatDuracion } from "@/lib/fechas";
-import type { EstadoAccion, Profesional, Servicio } from "@/lib/tipos";
-import { crearTurnoPanel } from "./acciones";
+import { CARACTERISTICA } from "@/lib/telefono-local";
+import type { Profesional, Servicio } from "@/lib/tipos";
+import { buscarClientes, crearTurnoPanel, type ClienteSugerido, type ResultadoTurno } from "./acciones";
 
 export type ValoresIniciales = {
   fecha: string;
@@ -20,21 +21,30 @@ export function FormularioTurno({
   servicios,
   asignaciones,
   inicial,
+  buscaClientes,
   onListo,
 }: {
   profesionales: Pick<Profesional, "id" | "nombre">[];
   servicios: Pick<Servicio, "id" | "nombre" | "duracion_min">[];
   asignaciones: { profesional_id: string; servicio_id: string; duracion_min: number }[];
   inicial: ValoresIniciales;
-  onListo: (mensaje?: string) => void;
+  /** Solo el dueño lee las fichas de clientes. */
+  buscaClientes: boolean;
+  onListo: (mensaje?: string, whatsapp?: string) => void;
 }) {
-  const { estado, accion, valor, intento } = useFormulario(async (prev: EstadoAccion, formData: FormData) => {
+  const { estado, accion, valor, intento } = useFormulario(async (prev: ResultadoTurno, formData: FormData) => {
     const r = await crearTurnoPanel(prev, formData);
-    if (r.ok) onListo(r.mensaje);
+    if (r.ok) onListo(r.mensaje, r.whatsapp);
     return r;
   });
   const [profesionalId, setProfesionalId] = useState(inicial.profesional_id ?? profesionales[0]?.id ?? "");
   const e = estado.errores ?? {};
+  // Controlados acá para que lo elegido de las sugerencias no se pierda si la acción falla.
+  const [cliente, setCliente] = useState({
+    nombre: inicial.cliente?.nombre ?? "",
+    telefono: inicial.cliente?.telefono ?? "",
+    email: inicial.cliente?.email ?? "",
+  });
 
   // Primero los servicios que hace el profesional elegido.
   // Con su duración: la propia del profesional o la del servicio.
@@ -90,14 +100,40 @@ export function FormularioTurno({
         </Select>
       </Campo>
       <Campo etiqueta="Cliente" htmlFor="t-cli" errores={e.cliente_nombre}>
-        <Input id="t-cli" name="cliente_nombre" autoComplete="off" placeholder="Nombre y apellido" defaultValue={valor("cliente_nombre", inicial.cliente?.nombre)} required />
+        <NombreCliente
+          valor={cliente.nombre}
+          buscar={buscaClientes}
+          onCambiar={(nombre) => setCliente((c) => ({ ...c, nombre }))}
+          onElegir={(c) => setCliente({ nombre: c.nombre, telefono: c.telefono, email: c.email ?? "" })}
+        />
       </Campo>
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo etiqueta="Celular" htmlFor="t-tel" errores={e.cliente_telefono}>
-          <Input id="t-tel" name="cliente_telefono" type="tel" inputMode="tel" placeholder="341 555 1234" defaultValue={valor("cliente_telefono", inicial.cliente?.telefono)} required />
+          <Input
+            id="t-tel"
+            name="cliente_telefono"
+            type="tel"
+            inputMode="tel"
+            placeholder={`${CARACTERISTICA} 40-1234`}
+            value={cliente.telefono}
+            onChange={(ev) => setCliente((c) => ({ ...c, telefono: ev.target.value }))}
+            required
+          />
         </Campo>
-        <Campo etiqueta="Email" htmlFor="t-mail" errores={e.cliente_email} ayuda="Opcional">
-          <Input id="t-mail" name="cliente_email" type="email" inputMode="email" defaultValue={valor("cliente_email", inicial.cliente?.email ?? undefined)} />
+        <Campo
+          etiqueta="Email"
+          htmlFor="t-mail"
+          errores={e.cliente_email}
+          ayuda="Opcional. Si lo ponés, le llega la confirmación y el recordatorio."
+        >
+          <Input
+            id="t-mail"
+            name="cliente_email"
+            type="email"
+            inputMode="email"
+            value={cliente.email}
+            onChange={(ev) => setCliente((c) => ({ ...c, email: ev.target.value }))}
+          />
         </Campo>
       </div>
       <Campo etiqueta="Notas" htmlFor="t-notas" errores={e.notas} ayuda="Opcional, solo las ve el negocio.">
@@ -107,5 +143,120 @@ export function FormularioTurno({
         Agendar turno
       </BotonEnviar>
     </form>
+  );
+}
+
+/** Campo "Cliente" con sugerencias de las fichas mientras se escribe. */
+function NombreCliente({
+  valor,
+  buscar,
+  onCambiar,
+  onElegir,
+}: {
+  valor: string;
+  buscar: boolean;
+  onCambiar: (nombre: string) => void;
+  onElegir: (cliente: ClienteSugerido) => void;
+}) {
+  const [sugerencias, setSugerencias] = useState<ClienteSugerido[]>([]);
+  const [marcada, setMarcada] = useState(-1);
+  const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Número de la última búsqueda pedida: las respuestas de las anteriores se descartan.
+  const pedido = useRef(0);
+  useEffect(() => () => clearTimeout(espera.current), []);
+  const abierto = sugerencias.length > 0;
+
+  function cerrar() {
+    clearTimeout(espera.current);
+    pedido.current++;
+    setSugerencias([]);
+    setMarcada(-1);
+  }
+
+  function escribir(texto: string) {
+    onCambiar(texto);
+    if (!buscar) return;
+    clearTimeout(espera.current);
+    const numero = ++pedido.current;
+    setMarcada(-1);
+    if (texto.replace(/[^\p{L}]/gu, "").length < 2 && texto.replace(/\D/g, "").length < 3) {
+      setSugerencias([]);
+      return;
+    }
+    espera.current = setTimeout(async () => {
+      const r = await buscarClientes(texto).catch(() => []);
+      if (numero === pedido.current) setSugerencias(r);
+    }, 250);
+  }
+
+  function elegir(cliente: ClienteSugerido) {
+    onElegir(cliente);
+    cerrar();
+  }
+
+  function alPresionar(ev: KeyboardEvent<HTMLInputElement>) {
+    if (!abierto) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const paso = ev.key === "ArrowDown" ? 1 : -1;
+      setMarcada((i) => (i < 0 && paso < 0 ? sugerencias.length - 1 : (i + paso + sugerencias.length) % sugerencias.length));
+    } else if (ev.key === "Enter" && marcada >= 0) {
+      ev.preventDefault();
+      elegir(sugerencias[marcada]);
+    } else if (ev.key === "Escape") {
+      // Que Escape cierre solo la lista y no el formulario entero.
+      ev.stopPropagation();
+      cerrar();
+    }
+  }
+
+  return (
+    <div>
+      <Input
+        id="t-cli"
+        name="cliente_nombre"
+        autoComplete="off"
+        placeholder={buscar ? "Nombre o celular" : "Nombre y apellido"}
+        value={valor}
+        onChange={(ev) => escribir(ev.target.value)}
+        onKeyDown={alPresionar}
+        onBlur={cerrar}
+        required
+        {...(buscar
+          ? {
+              role: "combobox",
+              "aria-autocomplete": "list" as const,
+              "aria-expanded": abierto,
+              "aria-controls": "t-cli-lista",
+              "aria-activedescendant": marcada >= 0 ? `t-cli-${sugerencias[marcada].id}` : undefined,
+            }
+          : {})}
+      />
+      {buscar ? (
+        <ul
+          id="t-cli-lista"
+          role="listbox"
+          aria-label="Clientes"
+          hidden={!abierto}
+          className="mt-1 divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-suave"
+        >
+          {sugerencias.map((c, i) => (
+            <li
+              key={c.id}
+              id={`t-cli-${c.id}`}
+              role="option"
+              aria-selected={i === marcada}
+              // Sin esto el campo pierde el foco y la lista se cierra antes del clic.
+              onMouseDown={(ev) => ev.preventDefault()}
+              onClick={() => elegir(c)}
+              className={cx("flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3.5 py-2 text-sm hover:bg-marca-50", i === marcada && "bg-marca-50")}
+            >
+              <span className="truncate font-medium">{c.nombre}</span>
+              <span className="shrink-0 text-zinc-500">{c.telefono}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

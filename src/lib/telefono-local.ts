@@ -24,6 +24,18 @@ export function telefonoLocal(texto: string): string | null {
   return COMPLETO.test(completo) ? completo : null;
 }
 
+/**
+ * Celular de un cliente como se guarda. A diferencia de `telefonoLocal` acepta otras
+ * características: solo completa la de acá cuando vino el número suelto ("456789")
+ * o con el 15 adelante ("15 45-6789").
+ */
+export function completarTelefono(texto: string): string {
+  const n = normalizarTelefono(texto);
+  if (n.length === DIGITOS_NUMERO) return CARACTERISTICA + n;
+  if (n.length === DIGITOS_NUMERO + 2 && n.startsWith("15")) return CARACTERISTICA + n.slice(2);
+  return n;
+}
+
 /** Lo que se muestra en el campo: el número sin la característica ("" si no es de acá). */
 export function numeroSinCaracteristica(telefono: string | null | undefined): string {
   if (!telefono) return "";

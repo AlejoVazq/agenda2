@@ -21,7 +21,7 @@ const COLOR = { pendiente: "ambar", confirmado: "verde", cancelado: "rojo", comp
 
 export default async function PaginaTurno({ params }: PageProps<"/panel/turnos/[id]">) {
   const { id } = await params;
-  const { negocio, userId } = await requerirPanel();
+  const { negocio, esDueno, userId } = await requerirPanel();
   if (!z.uuid().safeParse(id).success) notFound();
 
   // RLS: un empleado no puede leer turnos de otra agenda (devuelve vacío => 404).
@@ -51,6 +51,15 @@ export default async function PaginaTurno({ params }: PageProps<"/panel/turnos/[
     : null;
   const tz = negocio.zona_horaria;
   const activo = t.estado === "pendiente" || t.estado === "confirmado";
+  const profesionales =
+    esDueno && activo
+      ? await comoUsuario(userId, (tx) =>
+          tx.varios<{ id: string; nombre: string }>(sql`
+            select id, nombre from public.profesionales
+            where negocio_id = ${negocio.id} and (activo or id = ${t.profesional_id}) and public.ve_agenda(negocio_id, id)
+            order by orden, nombre`),
+        )
+      : [];
   const futuro = new Date(t.fin) > new Date();
   const linkCliente = `${env.siteUrl}/t/${t.token_cancelacion}`;
   const nombreCliente = t.nombre_reserva ?? t.cliente?.nombre;
@@ -213,7 +222,14 @@ export default async function PaginaTurno({ params }: PageProps<"/panel/turnos/[
       {activo ? (
         <Tarjeta>
           <h2 className="mb-3 font-bold">Reprogramar</h2>
-          <FormularioReprogramar id={t.id} fecha={fechaLocalISO(t.inicio, tz)} hora={formatHora(t.inicio, tz)} />
+          <FormularioReprogramar
+            id={t.id}
+            fecha={fechaLocalISO(t.inicio, tz)}
+            hora={formatHora(t.inicio, tz)}
+            profesionalId={t.profesional_id}
+            profesionales={profesionales}
+            puedeAvisar={Boolean(t.cliente?.email) && new Date(t.inicio) > new Date()}
+          />
         </Tarjeta>
       ) : null}
 

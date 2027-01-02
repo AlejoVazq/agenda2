@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { RUBROS, type MedioPago } from "@/lib/tipos";
-import { MENSAJE_TELEFONO, telefonoLocal } from "@/lib/telefono-local";
-import { normalizarTelefono } from "@/lib/whatsapp";
+import { CARACTERISTICA, completarTelefono, MENSAJE_TELEFONO, telefonoLocal } from "@/lib/telefono-local";
 
 // --- Helpers para FormData ---------------------------------------------------------
 
@@ -43,8 +42,8 @@ const emailObligatorio = z.preprocess(
 );
 
 export const telefono = z.preprocess(
-  (v) => (typeof v === "string" ? normalizarTelefono(v) : ""),
-  z.string().regex(/^[0-9]{8,15}$/, "Ingresá un teléfono válido, con código de área (ej: 341 555 1234)"),
+  (v) => (typeof v === "string" ? completarTelefono(v) : ""),
+  z.string().regex(/^[0-9]{10,15}$/, `Ingresá el celular con código de área (ej: ${CARACTERISTICA} 40-1234)`),
 );
 
 /** Teléfono de la ciudad (característica fija, ver telefono-local.ts). Vacío => null. */
@@ -323,6 +322,8 @@ export const esquemaMoverTurno = z.object({
   inicio: z.iso.datetime({ offset: true }),
   fin: z.iso.datetime({ offset: true }),
   profesional_id: z.uuid().optional(),
+  /** Mandarle un mail al cliente, si cambió el día, la hora o el profesional. */
+  avisar: z.boolean().default(false),
 });
 
 export const esquemaEstadoTurno = z.object({
