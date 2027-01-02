@@ -9,9 +9,10 @@ import { mensajeDeError } from "@/lib/errores";
 import { borrarFoto, FOTO_MAX_BYTES, guardarFoto } from "@/lib/foto-profesional";
 import { tipoDeImagen } from "@/lib/logo";
 import { MENSAJE_SOLO_LECTURA } from "@/lib/suscripcion";
-import { fechaLocalISO } from "@/lib/fechas";
+import { fechaLocalISO, localADate, sumarDias } from "@/lib/fechas";
 import { datosDeForm, erroresDeCampo, esquemaFranjas, esquemaHorarioFecha, esquemaProfesional } from "@/lib/validaciones";
 import type { EstadoAccion } from "@/lib/tipos";
+import { turnosAfectados, type EstadoConAfectados } from "../bloqueos/consulta-afectados";
 
 const SIN_PERMISO: EstadoAccion = { error: "Solo el dueño del negocio puede modificar el equipo." };
 const idValido = (id: string) => z.uuid().safeParse(id).success;
@@ -93,7 +94,11 @@ export async function guardarHorarios(id: string, _prev: EstadoAccion, formData:
 }
 
 /** Horario de un día puntual: reemplaza al semanal ese día. Sin franjas, no atiende. */
-export async function guardarHorarioFecha(id: string, _prev: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+export async function guardarHorarioFecha(
+  id: string,
+  _prev: EstadoConAfectados,
+  formData: FormData,
+): Promise<EstadoConAfectados> {
   const sesion = await sesionParaAccion({ soloDueno: true });
   if (!sesion) return SIN_PERMISO;
   if (!idValido(id)) return { error: "Profesional inválido." };
@@ -107,21 +112,40 @@ export async function guardarHorarioFecha(id: string, _prev: EstadoAccion, formD
   const datos = esquemaHorarioFecha.safeParse({ fecha: formData.get("fecha"), franjas });
   if (!datos.success) return { error: datos.error.issues[0]?.message ?? "Horario inválido." };
   const d = datos.data;
-  if (d.fecha < fechaLocalISO(new Date(), sesion.negocio.zona_horaria)) return { error: "Elegí una fecha de hoy en adelante." };
+  const tz = sesion.negocio.zona_horaria;
+  if (d.fecha < fechaLocalISO(new Date(), tz)) return { error: "Elegí una fecha de hoy en adelante." };
   if (!formData.get("cerrado") && d.franjas.length === 0) {
     return { error: "Agregá al menos una franja, o marcá que ese día no atiende." };
   }
 
+  // El día y las franjas son horas locales del negocio: se comparan como instantes.
+  const instante = (fecha: string, hora: string) => localADate(fecha, hora, tz).toISOString();
+  const franjasDelDia = JSON.stringify(
+    d.franjas.map((f) => ({ desde: instante(d.fecha, f.desde), hasta: instante(d.fecha, f.hasta) })),
+  );
+
+  let afectados;
   try {
-    await comoUsuario(sesion.userId, (tx) =>
-      tx.ejecutar(sql`select public.guardar_horario_fecha(${id}, ${d.fecha}::date, ${JSON.stringify(d.franjas)}::jsonb)`),
-    );
+    afectados = await comoUsuario(sesion.userId, async (tx) => {
+      await tx.ejecutar(sql`select public.guardar_horario_fecha(${id}, ${d.fecha}::date, ${JSON.stringify(d.franjas)}::jsonb)`);
+      // Los de ese día que no quedan enteros dentro de una franja (sin franjas, todos).
+      return turnosAfectados(tx, {
+        negocioId: sesion.negocio.id,
+        profesionalId: id,
+        zona: tz,
+        condicion: sql`t.inicio >= ${instante(d.fecha, "00:00")} and t.inicio < ${instante(sumarDias(d.fecha, 1), "00:00")}
+          and not exists (
+            select 1 from jsonb_to_recordset(${franjasDelDia}::jsonb) as f(desde timestamptz, hasta timestamptz)
+            where t.inicio >= f.desde and t.fin <= f.hasta
+          )`,
+      });
+    });
   } catch (e) {
     return { error: mensajeDeError(e) };
   }
 
   revalidatePath(`/panel/profesionales/${id}`);
-  return { ok: true, mensaje: "Horario de ese día guardado." };
+  return { ok: true, mensaje: "Horario de ese día guardado.", afectados };
 }
 
 export async function quitarHorarioFecha(id: string, fecha: string): Promise<EstadoAccion> {

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { Aviso, Boton, Campo, Casilla, Input, Textarea } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import type { EstadoAccion, Producto } from "@/lib/tipos";
 import { borrarProducto, guardarProducto } from "./acciones";
 
@@ -82,7 +83,7 @@ export function FormularioProducto({ producto }: { producto?: Producto }) {
   );
 }
 
-export function BorrarProducto({ id }: { id: string }) {
+export function BorrarProducto({ id, pedidosSinEntregar }: { id: string; pedidosSinEntregar: number }) {
   const [confirmar, setConfirmar] = useState(false);
   const [estado, setEstado] = useState<EstadoAccion>();
   const [pendiente, iniciar] = useTransition();
@@ -92,12 +93,19 @@ export function BorrarProducto({ id }: { id: string }) {
       {estado?.error ? <Aviso tipo="error">{estado.error}</Aviso> : null}
       {confirmar ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-zinc-700">¿Seguro? Los pedidos hechos conservan el nombre y el precio.</span>
+          <span className="text-sm text-zinc-700">
+            ¿Seguro?{" "}
+            {pedidosSinEntregar === 0
+              ? "Los pedidos hechos conservan el nombre y el precio."
+              : pedidosSinEntregar === 1
+                ? "Está en 1 pedido sin entregar. Ese pedido sigue como está, pero el producto deja de figurar en tu lista."
+                : `Está en ${pedidosSinEntregar} pedidos sin entregar. Esos pedidos siguen como están, pero el producto deja de figurar en tu lista.`}
+          </span>
           <Boton
             variante="peligro"
             tamano="sm"
             disabled={pendiente}
-            onClick={() => iniciar(async () => setEstado(await borrarProducto(id)))}
+            onClick={() => iniciar(async () => setEstado(await borrarProducto(id).catch(errorDeConexion)))}
           >
             {pendiente ? "Eliminando…" : "Sí, eliminar"}
           </Boton>

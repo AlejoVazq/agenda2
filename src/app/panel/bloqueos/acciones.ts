@@ -8,8 +8,9 @@ import { mensajeDeError } from "@/lib/errores";
 import { localADate } from "@/lib/fechas";
 import { datosDeForm, erroresDeCampo, esquemaBloqueo } from "@/lib/validaciones";
 import type { EstadoAccion } from "@/lib/tipos";
+import { turnosAfectados, type EstadoConAfectados } from "./consulta-afectados";
 
-export async function crearBloqueo(_prev: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+export async function crearBloqueo(_prev: EstadoConAfectados, formData: FormData): Promise<EstadoConAfectados> {
   const sesion = await sesionParaAccion();
   if (!sesion) return { error: "No tenés permiso." };
 
@@ -26,19 +27,28 @@ export async function crearBloqueo(_prev: EstadoAccion, formData: FormData): Pro
   const [fDesde, hDesde] = d.desde.split("T");
   const [fHasta, hHasta] = d.hasta.split("T");
 
+  const desde = localADate(fDesde, hDesde, tz).toISOString();
+  const hasta = localADate(fHasta, hHasta, tz).toISOString();
+
+  let afectados;
   try {
-    await comoUsuario(sesion.userId, (tx) =>
-      tx.ejecutar(sql`
+    afectados = await comoUsuario(sesion.userId, async (tx) => {
+      await tx.ejecutar(sql`
         insert into public.bloqueos (negocio_id, profesional_id, inicio, fin, motivo)
-        values (${sesion.negocio.id}, ${d.profesional_id}, ${localADate(fDesde, hDesde, tz).toISOString()},
-                ${localADate(fHasta, hHasta, tz).toISOString()}, ${d.motivo ?? null})`),
-    );
+        values (${sesion.negocio.id}, ${d.profesional_id}, ${desde}, ${hasta}, ${d.motivo ?? null})`);
+      return turnosAfectados(tx, {
+        negocioId: sesion.negocio.id,
+        profesionalId: d.profesional_id,
+        zona: tz,
+        condicion: sql`tstzrange(t.inicio, t.fin, '[)') && tstzrange(${desde}, ${hasta}, '[)')`,
+      });
+    });
   } catch (e) {
     return { error: mensajeDeError(e) };
   }
 
   revalidatePath("/panel/bloqueos");
-  return { ok: true, mensaje: "Ausencia guardada. Esos horarios ya no se ofrecen online." };
+  return { ok: true, mensaje: "Ausencia guardada. Esos horarios ya no se ofrecen online.", afectados };
 }
 
 export async function eliminarBloqueo(id: string): Promise<EstadoAccion> {

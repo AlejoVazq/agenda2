@@ -1,10 +1,11 @@
 "use client";
 
-import { useTransition } from "react";
+import { BotonAccion } from "@/components/boton-accion";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { Campo, Input, Select } from "@/components/ui";
 import type { Profesional } from "@/lib/tipos";
 import { crearBloqueo, eliminarBloqueo } from "./acciones";
+import { AvisoTurnosAfectados } from "./turnos-afectados";
 
 export function FormularioBloqueo({
   profesionales,
@@ -20,6 +21,7 @@ export function FormularioBloqueo({
   return (
     <form key={intento} action={accion} className="space-y-4" noValidate>
       <MensajeAccion estado={estado} />
+      <AvisoTurnosAfectados afectados={estado.afectados} donde="en ese rato" queNoCancela="La ausencia" />
       {fijo ? (
         <input type="hidden" name="profesional_id" value={fijo} />
       ) : (
@@ -50,15 +52,14 @@ export function FormularioBloqueo({
 }
 
 export function BotonEliminarBloqueo({ id }: { id: string }) {
-  const [pendiente, iniciar] = useTransition();
   return (
-    <button
-      type="button"
-      disabled={pendiente}
-      onClick={() => iniciar(async () => void (await eliminarBloqueo(id)))}
-      className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+    <BotonAccion
+      accion={() => eliminarBloqueo(id)}
+      variante="peligro"
+      pendiente="Quitando…"
+      className="max-w-[50%] shrink-0"
     >
-      {pendiente ? "Quitando…" : "Quitar"}
-    </button>
+      Quitar
+    </BotonAccion>
   );
 }

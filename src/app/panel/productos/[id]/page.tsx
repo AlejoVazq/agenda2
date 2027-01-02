@@ -16,10 +16,16 @@ export default async function EditarProducto({ params, searchParams }: PageProps
   const { negocio, userId } = await requerirDueno();
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const producto = await comoUsuario(userId, (tx) =>
-    tx.uno<Producto>(sql`
-      select id, negocio_id, nombre, descripcion, precio, stock, activo, orden
-      from public.productos where id = ${id} and negocio_id = ${negocio.id}`),
+  const [producto, pedidos] = await comoUsuario(userId, (tx) =>
+    Promise.all([
+      tx.uno<Producto>(sql`
+        select id, negocio_id, nombre, descripcion, precio, stock, activo, orden
+        from public.productos where id = ${id} and negocio_id = ${negocio.id}`),
+      tx.uno<{ sin_entregar: number }>(sql`
+        select count(*) as sin_entregar from public.pedidos p
+        where p.negocio_id = ${negocio.id} and p.estado in ('pendiente', 'pagado')
+          and exists (select 1 from public.pedido_items i where i.pedido_id = p.id and i.producto_id = ${id})`),
+    ]),
   );
   if (!producto) notFound();
   const version = await versionFoto(producto.id);
@@ -39,7 +45,7 @@ export default async function EditarProducto({ params, searchParams }: PageProps
         <FormularioProducto producto={producto} />
       </Tarjeta>
       <div className="mt-6">
-        <BorrarProducto id={producto.id} />
+        <BorrarProducto id={producto.id} pedidosSinEntregar={pedidos?.sin_entregar ?? 0} />
       </div>
     </div>
   );

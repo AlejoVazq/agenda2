@@ -1,8 +1,10 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import { BotonAccion } from "@/components/boton-accion";
 import { BotonEnviar, MensajeAccion, useFormulario } from "@/components/formularios";
 import { Aviso, Boton, Campo, Casilla, Input, cx } from "@/components/ui";
+import { errorDeConexion } from "@/lib/accion-segura";
 import { formatFechaISO } from "@/lib/fechas";
 import { DIAS_SEMANA, type EstadoAccion, type Horario, type HorarioFecha, type Profesional } from "@/lib/tipos";
 import {
@@ -12,6 +14,7 @@ import {
   guardarProfesional,
   quitarHorarioFecha,
 } from "./acciones";
+import { AvisoTurnosAfectados } from "../bloqueos/turnos-afectados";
 
 const COLORES = ["#7434ee", "#0d9488", "#e11d48", "#ea580c", "#2563eb", "#ca8a04", "#9333ea", "#16a34a"];
 
@@ -230,6 +233,11 @@ export function EditorHorarioFecha({
       <form action={accion} className="space-y-4">
         <input type="hidden" name="franjas" value={JSON.stringify(franjas)} />
         <MensajeAccion estado={estado} />
+        <AvisoTurnosAfectados
+          afectados={estado.afectados}
+          donde="ese día fuera del horario nuevo"
+          queNoCancela="El cambio de horario"
+        />
         <Campo etiqueta="Día" htmlFor="fecha_especial">
           <Input
             id="fecha_especial"
@@ -319,16 +327,15 @@ export function EditorHorarioFecha({
 }
 
 function QuitarHorarioFecha({ profesionalId, fecha }: { profesionalId: string; fecha: string }) {
-  const [pendiente, iniciar] = useTransition();
   return (
-    <button
-      type="button"
-      disabled={pendiente}
-      onClick={() => iniciar(async () => void (await quitarHorarioFecha(profesionalId, fecha)))}
-      className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+    <BotonAccion
+      accion={() => quitarHorarioFecha(profesionalId, fecha)}
+      variante="peligro"
+      pendiente="Quitando…"
+      className="max-w-[50%] shrink-0"
     >
-      {pendiente ? "Quitando…" : "Quitar"}
-    </button>
+      Quitar
+    </BotonAccion>
   );
 }
 
@@ -352,7 +359,7 @@ export function EliminarProfesional({ id }: { id: string }) {
             variante="peligro"
             tamano="sm"
             disabled={pendiente}
-            onClick={() => iniciar(async () => setEstado(await eliminarProfesional(id)))}
+            onClick={() => iniciar(async () => setEstado(await eliminarProfesional(id).catch(errorDeConexion)))}
           >
             {pendiente ? "Eliminando…" : "Sí, eliminar"}
           </Boton>
